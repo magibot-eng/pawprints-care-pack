@@ -10,8 +10,8 @@ body[data-screen=rip] #rip-view .stage {
   background:
     radial-gradient(ellipse 32% 5% at 50% 76%,#020607cb,transparent 80%),
     radial-gradient(ellipse 48% 15% at 50% 76%,#9ba77342,transparent 80%),
-    radial-gradient(ellipse 53% 57% at 48% 39%,#305854 0%,#163331 43%,transparent 85%),
-    linear-gradient(#050a0e,#091718 61%,#122524 63%,#050a0d 100%);
+    radial-gradient(ellipse 53% 57% at 48% 39%,#345c47 0%,#173c2d 43%,transparent 85%),
+    linear-gradient(#08130f,#10291f 61%,#193229 63%,#08140f 100%);
 }
 .table-surface {
   position:absolute;inset:62% -75% -90%;z-index:-1;pointer-events:none;
@@ -67,27 +67,14 @@ body[data-screen=rip] #rip-view #deck{
 .stage:has(#pack.release-ready) .rip-controls::before{content:"Release to open"}
 .stage:has(#pack.opening) .rip-controls::before{content:none}
 .rip-controls{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:35px}
-.stage .rip-controls :is(#action,#practice-pack,#flip){
-  background:#101d1dd9;color:#f9e8c5;border:1px solid #e7cd9270;
-  padding:8px 17px;margin:0;min-height:44px;font:650 14px/1.25 system-ui;box-shadow:none;
-}
-.stage .rip-controls #flip{background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:4px}
-.stage .rip-controls button:hover:not(:disabled){border-color:#ffdf98;color:white}
-.stage #hint{position:relative;z-index:2;color:#d1d9cf;text-align:center;font:500 13px/1.5 system-ui;margin:10px 0 0;max-width:38ch}
+.stage .rip-controls :is(#action,#practice-pack,#flip){margin:0;box-shadow:none}
+.stage .rip-controls #flip{background:transparent;color:var(--paper);border:1px solid #d9cda57a;text-decoration:none}
+.stage .rip-controls #flip:hover{border-color:#ffdf98}
+.stage #hint{position:relative;z-index:2;color:#d1d9cf;text-align:center;font:500 14px/1.5 var(--paw-ui);margin:10px 0 0;max-width:38ch}
 .stage :focus-visible{outline:3px solid #ffe18b;outline-offset:4px}
 .stage .rip-empty{color:#fff1d6}
 .stage:is(.practice,.late-held,.practice-offer)::after{color:#ffdf98;right:auto;top:66px}
 body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
-.pull-cue{
-  position:absolute;z-index:3;bottom:-27px;left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:9px;white-space:nowrap;touch-action:none;cursor:grab;
-  padding:5px 14px;border-radius:18px;background:#ffe1a0;color:#18221c;
-  border:1px solid #fff3c7;box-shadow:0 3px 15px #0008;font:700 12px/1.25 system-ui;
-}
-.pull-cue b{font-size:17px}
-#deck.dragging .pull-cue{opacity:0}
-#deck:is(.committing,.arriving) .pull-cue,#deck:has(.flipped) .pull-cue{visibility:hidden}
-#deck.arriving{pointer-events:none}
 #deck.arriving~.rip-controls,#deck.arriving~#hint{visibility:hidden}
 #deck .active-card{inset:0;touch-action:none}
 #deck .active-card:focus-visible{outline:3px solid #ffe18b;outline-offset:4px}
@@ -107,8 +94,7 @@ body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
 #inspect{width:min(960px,calc(100% - 28px));padding:clamp(20px,4vw,48px);max-height:94dvh;overscroll-behavior:contain}
 #inspect::backdrop{background:#020a0dda;backdrop-filter:blur(7px)}
 #inspect #close{z-index:4;min-width:44px;min-height:44px;background:var(--paper)}
-#inspect #detail{margin:0;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(22px,4vw,52px)}
-#inspect #pet-name{font:500 clamp(32px,4vw,50px)/1.06 Georgia;margin:10px 0 18px}
+#inspect #detail{margin:0;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:calc(2 * var(--paw-gap))}
 #inspect #detail p:not(.eyebrow){line-height:1.6}
 .inspect-print{perspective:1100px;text-align:center;min-width:0}
 .inspect-turn{
@@ -122,8 +108,8 @@ body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
 #inspect #back{display:block;margin:16px 0 0 auto}
 #inspect #share-fallback{width:100%}
 @media(max-width:650px){
-  #inspect #detail{grid-template-columns:1fr;gap:12px}
-  #inspect{padding:44px 22px 22px}
+  #inspect #detail{grid-template-columns:1fr;gap:var(--paw-gap)}
+  #inspect{padding:48px var(--paw-gutter) var(--paw-gap)}
   .inspect-turn{width:min(68vw,42dvh)}
   #inspect #detail .eyebrow{margin:0}
   body[data-screen=rip] #rip-award{top:64px}
@@ -138,11 +124,37 @@ body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
   .stage #pack .seal::before,.rip3d-seam-cue,.inspect-turn,#grid .printed{animation:none!important;transition:none!important}
 }
 
-#deck:has(.pull-cue)~.rip-controls{margin-top:47px}
-.pull-cue::after{content:"";position:absolute;inset:-6px 0}
-.illustration-note{display:block;color:#486254;margin-top:-9px;font-size:12px}
+.photo-credit{display:block;color:var(--soft);margin-top:-9px;font-size:12px}
 .stage:not([data-rip3d=ready]) #pack.peeling .seal{
   transform:none;clip-path:inset(0 calc(var(--tear)*100%) 0 0);
 }
 .stage:not([data-rip3d=ready]) #pack.opening .seal{animation:release-left .3s ease-in both}
 @keyframes release-left{to{transform:translate(-110%,-30px) rotate(14deg);opacity:0}}
+
+/* Keep the physical card primary. Keyboard and single-tap alternatives remain
+   present, with full touch targets and a visible focus ring. */
+.stage:has(#deck:not([hidden])) .rip-controls{margin-top:16px;gap:8px}
+.stage #deck .active-card{cursor:pointer}
+.stage #deck.dragging .active-card{cursor:grabbing}
+#inspect{touch-action:pan-y;max-width:calc(100vw - 36px);max-height:calc(100dvh - 64px)}
+#recap-title:focus{outline:none}
+
+/* Use the same paper, ink, display type and control geometry as the shop.
+   On the table the surface is dark, so its controls use a lighter keyline. */
+#inspect{background:var(--paper);color:var(--ink);border:1px solid var(--paw-rule);border-radius:var(--paw-corner)}
+#inspect .eyebrow,#recap .eyebrow{color:var(--soft)}
+#inspect #detail a.primary{margin-right:6px}
+body[data-screen=rip] #rip-view #recap{
+  min-height:100svh;
+}
+#recap .printed:hover{outline-color:var(--ink)}
+#recap .printed:focus-visible{outline-color:#965619}
+@media(max-width:740px){
+  body[data-screen=rip] #recap #grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+    width:min(100%,34svh);margin:20px auto;
+  }
+  body[data-screen=rip] #recap #grid .printed:last-child:nth-child(odd){
+    grid-column:1/-1;justify-self:center;width:calc((100% - 12px)/2);
+  }
+}

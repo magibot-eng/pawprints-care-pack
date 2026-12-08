@@ -47,6 +47,97 @@ const summary = p => p.evaluate(() => {
   return {points, cardCount, sealed:window.pawShop.remaining()};
 });
 const review = '#purchase-packs button[type=submit]';
+const rail = '#rail-items button';
+async function packNumbers(buttons) {
+  return buttons.evaluateAll(nodes => nodes.map(el => {
+    const label = [el.getAttribute('aria-label'), el.textContent].join(' ');
+    const match = label.match(/pack\s*#?\s*(\d+)\b/i) || label.match(/\b(\d+)\b/);
+    return match ? Number(match[1]) : null;
+  }));
+}
+async function selectedNumber(p) {
+  const selected = p.locator('#pack-rail button[aria-pressed=true]');
+  assert.equal(await selected.count(), 1, 'Exactly one sealed pack should be staged');
+  return (await packNumbers(selected))[0];
+}
+
+async function staged(p, count, number) {
+  await p.waitForURL(/#rip$/);
+  await fits(p, '#pack-rail');
+  assert.equal(await p.isVisible('#checkout-view'), false);
+  assert.equal(await p.isVisible('.active-card'), false, 'Confirmation should leave the pack sealed');
+  assert.ok(await p.isVisible('#action') && await p.isEnabled('#action'));
+  assert.equal(await p.locator(rail).count(), count);
+  assert.equal((await summary(p)).sealed, count);
+  assert.equal(await selectedNumber(p), number);
+  if (p.viewportSize().width > 740) {
+    assert.ok(await p.evaluate(()=>{
+      const rail=document.querySelector('#pack-rail').getBoundingClientRect();
+      const pack=document.querySelector('#pack').getBoundingClientRect();
+      return rail.left>=0&&rail.right<pack.left&&rail.top>=0&&rail.bottom<=innerHeight+1;
+    }), 'Desktop rail must stay left of the staged pack');
+  } else {
+    assert.ok(await p.locator('#pack-rail').evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1;
+    }), 'The phone rail should fit in the initial viewport');
+  }
+}
+
+async function choose(p, number) {
+  const before = p.url();
+  const buttons = p.locator(rail);
+  const index = (await packNumbers(buttons)).indexOf(number);
+  assert.ok(index >= 0, 'Missing numbered rail button for pack ' + number);
+  const button = buttons.nth(index);
+  if (p.viewportSize().width === 390) await button.tap();
+  else await button.click();
+  assert.equal(await selectedNumber(p), number);
+  assert.equal(p.url(),before,'Switching packs stays on the opening table');
+}
+
+async function buy(p, quantity) {
+  await p.fill('#pack-quantity', String(quantity));
+  await p.click(review);
+  await p.click('#place-order');
+  await p.waitForURL(/#rip$/);
+}
+
+async function purchaseDuringReveal(p) {
+  await buy(p, 1);
+  await staged(p, 1, 1);
+  await p.goBack();
+  await buy(p, 5);
+  await staged(p, 6, 2); // New order starts at pack 2 even though pack 1 is still sealed.
+  for (let i = 1; i <= 6; i++) await choose(p, i);
+  await choose(p, 2);
+  await p.click('#action');
+  await p.waitForSelector('.active-card[data-card="0"]');
+  await p.click('#action');
+  await p.waitForSelector('.active-card[data-card="1"]');
+  const progress = () => p.evaluate(() => window.pawShop.currentProgress());
+  const before = await progress();
+  assert.equal(before.page, 1);
+  assert.equal(await p.locator(rail).count(), 5);
+  await p.locator(rail).first().click();
+  assert.match(p.url(), /#rip$/);
+  await p.waitForSelector('#rail-status');
+  assert.match(await p.innerText('#rail-status'), /finish|resume|continue|already open|in progress/i);
+  assert.deepEqual(await progress(), before);
+  await p.goBack();
+  await buy(p, 2);
+  await fits(p, '.active-card[data-card="1"]');
+  assert.deepEqual(await progress(), before);
+  assert.equal((await summary(p)).sealed, 7);
+  assert.equal(await p.locator(rail).count(), 7);
+  await p.reload();
+  await p.waitForSelector('.active-card[data-card="1"]');
+  assert.deepEqual(await progress(), before);
+  await p.click('#action');
+  await p.waitForSelector('.active-card[data-card="2"]');
+  assert.equal((await summary(p)).sealed, 7);
+}
+
 async function orderAndResume(p) {
   await fits(p, '#purchase-packs');
   assert.match(await p.locator('#shop-view').innerText(), /no charge|no payment/i);
@@ -74,15 +165,17 @@ async function orderAndResume(p) {
   await p.fill('#pack-quantity', '2');
   await p.click(review);
   await p.click('#place-order');
-  await fits(p, '#order-receipt');
-  assert.equal((await summary(p)).sealed, 2);
-  await p.click('#order-tray-link');
-  await fits(p, '#tray-title');
-  assert.ok(await p.locator('#tray-title').evaluate(el => {
-    const r = el.getBoundingClientRect();
-    return document.activeElement === el && r.top >= 0 && r.bottom <= innerHeight;
-  }), 'Receipt should focus the visible tray heading');
-  assert.equal(await p.locator('.tray-pack').count(), 2);
+  await staged(p, 2, 1);
+  await choose(p, 2);
+  await p.reload();
+  await staged(p, 2, 2);
+  await p.goBack();
+  await fits(p, '#purchase-packs');
+  assert.equal(await p.isVisible('#place-order'), false);
+  await p.goForward();
+  await staged(p, 2, 2);
+  await choose(p, 1);
+  assert.equal((await summary(p)).sealed, 2, 'History and selection must never repeat an order');
 
   // Return as a signed-out visitor with two sealed packs after campaign close.
   await p.clock.setFixedTime(closed);
@@ -127,7 +220,6 @@ async function finishPack(p) {
     await p.click('#action');
     await p.waitForSelector('.active-card[data-card="'+i+'"]');
   }
-  await p.click('#action');
   await p.waitForSelector('#recap');
 }
 
@@ -149,6 +241,7 @@ async function signedOutPractice(p) {
     for (const width of [1440,390]) {
       await run(browser, width, signedOutPractice, closed);
       await run(browser, width, orderAndResume, open);
+      await run(browser, width, purchaseDuringReveal, open);
     }
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

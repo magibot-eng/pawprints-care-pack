@@ -56,7 +56,11 @@
     else if(scroll&&route!=='collection')window.scrollTo(0,0);
     scores();
   }
-  function go(route){if(!mode.has(route))return;if(resolve()!==route||!location.hash)history.pushState(null,'','#'+route);render(route,true);}
+  function go(route,{replace=false}={}){
+    if(!mode.has(route))return;
+    if(resolve()!==route||!location.hash)history[replace?'replaceState':'pushState'](null,'','#'+route);
+    render(route,true);
+  }
   window.pawRoutes={go};
   q('#binder').addEventListener('click',e=>{if(!updating){e.preventDefault();e.stopImmediatePropagation();go('collection');}},true);
   q('#top-points').onclick=()=>{go('profile');const b=q('[data-campaign-pane=standings]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();};

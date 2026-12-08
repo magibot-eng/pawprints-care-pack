@@ -11,8 +11,16 @@ const notes = {
  '1574':'Fluffy’s guardians reached out when they couldn’t provide the urgent care she needed. Her appeal follows the treatment of an abscess.'
 };
 for(const row of data.rows){
-  if(photoMode)row.photo='data:image/webp;base64,'+readFileSync('.private-photos/'+row.id+'.webp').toString('base64');
+  // No implicit photo fallback. Public builds never carry source URLs or bytes,
+  // even if an imported row already contains an embedded private photo.
+  delete row.photo;
   delete row.photoUrl;
+  if(photoMode){
+    if(!/^\d+$/.test(String(row.id)))throw new Error('Invalid private photo case ID');
+    const bytes=readFileSync('.private-photos/'+row.id+'.webp');
+    if(bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')throw new Error('Expected WebP for case '+row.id);
+    row.photo='data:image/webp;base64,'+bytes.toString('base64');
+  }
   row.isExcerpt=!notes[row.id];
   if(!row.isExcerpt)row.story=notes[row.id];
 }

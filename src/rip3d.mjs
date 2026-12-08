@@ -390,9 +390,9 @@ function start(){
       const pr=full?localRect(wrapper):null;
       const shut=state==='sealed';
       if(shut){
-        // Ignore the shop's DOM entrance transform. A sleeping renderer must
-        // never cache an intermediate horizontal translation as its rest pose.
-        openOrigin.set(0,pr.y);
+        // The shop may reserve part of the stage for its pack rail. Align
+        // the pocket with the same DOM layout box that owns the interaction.
+        openOrigin.set(pr.x,pr.y);
         rememberedSize.set(pr.offsetW/wrapW,pr.offsetH/wrapH);
         detachedAt=firstSeen=-9999;
       }
@@ -408,7 +408,7 @@ function start(){
           seamY=-parseFloat(wrapper.style.getPropertyValue('--seam-y'))/rememberedSize.y||0;
         }
         if(phase!=='sealed'&&pr){
-          openOrigin.set(0,pr.y);rememberedSize.set(pr.offsetW/wrapW,pr.offsetH/wrapH);
+          openOrigin.set(pr.x,pr.y);rememberedSize.set(pr.offsetW/wrapW,pr.offsetH/wrapH);
         }
       }
       if(index!==oldIndex){
