@@ -80,10 +80,7 @@
     host.querySelectorAll('[data-campaign-pane]').forEach(b => b.onclick=()=>{activePane=activePane===b.dataset.campaignPane?'':b.dataset.campaignPane;renderCampaign();});
     q('#campaign-share').onclick=share;
     renderPane();
-    if (st.phase !== 'open' && typeof page !== 'undefined' && page === -1) {
-      const a=q('#action'); if(a){a.disabled=true;a.textContent=st.phase==='ended'?'Campaign closed':'Pack opens December 8';}
-      const hint=q('#hint');if(hint)hint.textContent=st.phase==='ended'?'Your collected cards are still in My collection.':'Come back when this campaign begins.';
-    }
+    if(typeof updatePackStart==='function')updatePackStart();
   }
   function renderPane() {
     const pane=q('#campaign-pane');if(!pane)return;
@@ -103,15 +100,13 @@
     if(!older.length)return;
     const section=document.createElement('div');section.innerHTML='<p class="eyebrow">FROM PAST PACKS</p><div class="campaign-archive"></div>';
     const grid=section.querySelector('.campaign-archive');
-    for(const s of older){const b=document.createElement('button');b.innerHTML=(s.photo?`<img src="${safe(s.photo)}" alt="${safe(s.name)} · original appeal photo">`:'<span class="no-photo" aria-hidden="true">✦</span>')+`<b>${safe(s.name)}</b><small>Read original appeal ↗</small>`;b.onclick=()=>window.open(s.url,'_blank','noopener,noreferrer');grid.append(b);}
+    for(const s of older){const b=document.createElement('button');b.innerHTML=(s.photo?`<img src="${safe(s.photo)}" alt="${safe(s.name)} · original appeal photo">`:'<span class="no-photo" aria-hidden="true">✦</span>')+`<b>${safe(s.name)}</b><small>Read or share story</small>`;b.onclick=()=>{if(typeof openStory==='function')openStory(s,-1);else window.open(s.url,'_blank','noopener,noreferrer');};grid.append(b);}
     host.append(section);
   }
   async function share() {
     const current=sourceRows[typeof page==='number'&&page>=0?page:0];
     if(!current){flash('Open a pack first to find a story to share.');return;}
-    // The private file is not reachable by another person; share the actual appeal instead.
-    const privatePreview=location.protocol==='file:'||/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(location.hostname);
-    const url=privatePreview?current.url:location.href.split('#')[0];
+    const url=typeof storyLink==='function'?storyLink(current):current.url;
     const payload={title:`Meet ${current.name} · Pawprints`,text:`I discovered ${current.name}’s BC SPCA care story in Pawprints. Meet the animals behind the appeals.`,url};
     if(typeof navigator.share==='function'){
       try{await navigator.share(payload);flash('Story shared.');return;}catch(err){if(err?.name==='AbortError')return;}
@@ -119,8 +114,9 @@
     try{await navigator.clipboard.writeText(`${payload.text}\n${url}`);flash('Story link copied.');}
     catch{const host=q('#campaign-pane');if(host){activePane='';host.innerHTML=`<label class="campaign-note" for="campaign-share-url">Copy this story link</label><br><input id="campaign-share-url" class="campaign-share-url" readonly value="${safe(url)}">`;const input=q('#campaign-share-url');input.focus();input.select();}flash('Copy the selected link to share this story.');}
   }
-  function onReveal(row) {
-    if(!row||!validId(String(row.id)))return;
+  function onReveal(row,{collectAfterClose=false}={}) {
+    const phase=phaseAt(Date.now());
+    if(!row||!validId(String(row.id))||(phase!=='open'&&!(phase==='ended'&&collectAfterClose)))return;
     state.cards[String(row.id)]=snapshot(row,new Date().toISOString());
     let awarded=false;
     if(phaseAt(Date.now())==='open'&&!state.campaignCards.includes(String(row.id))){state.campaignCards.push(String(row.id));awarded=true;}

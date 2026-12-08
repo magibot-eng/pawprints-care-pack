@@ -36,3 +36,11 @@ The C$5 split is illustrative. No funds are collected, divided, verified or attr
 [Deployment runbook](docs/deployment.md) · [Hackathon and source checklist](docs/release-checklist.md) · [Accounts and campaigns design](docs/accounts-campaigns.md) · [Unexecuted SQL sketch](backend/README.md)
 
 No live AWS URL or GitHub publication is asserted until deployment output and signed-out QA verify them. The public demo should demonstrate its real source-refresh path, not describe a fixed snapshot as a live integration.
+
+## Pack-flow benchmark
+
+The opening sequence and purchase-to-collection decisions are captured in [NBA Top Shot benchmark](docs/top-shot-benchmark.md). This demo does not take payments. The number shown in the shop is illustrative; supporting the charity is a separate action on its official site.
+
+## Toolkit evidence
+
+AWS CLI 2.43.5 installed the official `aws-amplify` v3 skill for Codex. The installed skill's frontend-only workflow produced `amplify.jsonc` with `aws amplifygen3 local init --type frontend-only`; its preview workflow was used for the real Amplify deployment. The initial Amplify deployment ID was `gcf5ds61jp`. Document the exact final deployment ID and reproduce the signed-out ship gate before submission.

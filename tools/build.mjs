@@ -18,8 +18,8 @@ for(const row of data.rows){
 }
 let html=readFileSync('src/template.html','utf8')
  .replace('__DATA__',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
- .replace('__STYLE__',()=>readFileSync('src/style.css','utf8'))
- .replace('__APP__',()=>readFileSync('src/app.js','utf8')+'\n'+readFileSync('src/campaign.js','utf8'));
+ .replace('__STYLE__',()=>readFileSync('src/style.css','utf8')+'\n'+readFileSync('src/shop.css','utf8'))
+ .replace('__APP__',()=>readFileSync('src/app.js','utf8')+'\n'+readFileSync('src/campaign.js','utf8')+'\n'+readFileSync('src/shop.js','utf8'));
 mkdirSync(out,{recursive:true});
 writeFileSync(out+'/index.html',html);
 console.log('Built '+out+'/index.html');

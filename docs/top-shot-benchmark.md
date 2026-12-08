@@ -1,0 +1,10 @@
+# NBA Top Shot benchmark: purchase, hold, rip, recap
+
+- [Pack marketplace](https://support.nbatopshot.com/hc/en-us/articles/21194143434003-Pack-Marketplace): see the pack and the purchase facts before committing. Pawprints: a single identifiable campaign pack with story count, duration, per-pack amount, quantity, and full example total. The preview never actually charges anyone.
+- [Holding unopened packs](https://blog.nbatopshot.com/posts/unopened-packs): ownership is separate from opening; buy several, open one, leave the others sealed. Pawprints: a persistent visible pack tray, with selected and unopened states. Focus the selected pack on the stage; do not consume on selection or a cancelled pull.
+- [Collection](https://support.nbatopshot.com/hc/en-us/articles/13586122961171-Navigating-Your-Collection-in-App): packs and Moments can be viewed separately. Pawprints: keep the sealed pack tray separate from the story-card collection, with sharing on the focused pet.
+- [Pack Summary](https://support.nbatopshot.com/hc/en-us/articles/40610527819155-Packs-With-Buyback-Offers): the reveal sequence ends in a clear summary. Pawprints: reveal a story card at a time, allow inspection immediately, then show all five and a collapsible split example.
+
+Our own physical layer: follow a drag on the sealed edge, seat a thin card in front of the next, allow the next art to emerge from behind the moving card, play a brief focal foil response, and put the torn wrapper clear of controls. Keep button/touch alternatives and reduced motion. No Top Shot logos, blockchain, speculative value, artificial drops, pay-to-rank, or real checkout.
+
+QA: buy three, hold three, select one, cancel a small tear and confirm three remain, commit one tear and confirm two remain, inspect and reveal, recap, open another, verify no duplicate points, reload and confirm unopened count persists. Case links must land on the exact animal, including when shared from recap. After the timed campaign, keep an explicit non-scoring practice pack for signed-out judges.

@@ -11,3 +11,27 @@
 .spark{display:block;width:13px;height:13px;background:#fff3cc;clip-path:polygon(50% 0%,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0% 50%,39% 38%);filter:drop-shadow(0 0 4px #ffd579);z-index:3}.spark.speck{width:5px;height:5px;border-radius:50%;clip-path:none;background:#ffd58e}
 #detail button:not(#close),#detail a.primary{margin:4px 0}
 #pack.peeling{overflow:visible;cursor:grabbing}#pack.peeling .seal{z-index:3;transform:translate(var(--seam-x,0),var(--seam-y,0)) rotate(-8deg);box-shadow:1px 3px 6px #17342760}#pack.peeling:before{content:"";position:absolute;inset:0 0 auto;height:23px;background:linear-gradient(175deg,#031f16,#437c65);clip-path:polygon(0 11%,8% 4%,16% 13%,26% 0,35% 12%,49% 2%,60% 12%,68% 0,80% 12%,93% 5%,100% 14%,100% 85%,85% 93%,73% 80%,65% 97%,50% 83%,37% 97%,25% 87%,15% 100%,0 88%)}
+/* The torn wrapper drifts off the interaction axis after the extraction. */
+#pack.torn{left:8%;top:12%;bottom:auto;width:106px;height:63px;opacity:.79;transform:rotate(-26deg) scaleY(.84);transform-origin:center;animation:discard-wrap .62s .10s both}
+#pack.torn svg{width:59px;height:47px;margin:0 0 0 -10px;position:absolute;left:12px;top:16px}
+#pack.torn .wrapper-title{font-size:10px;line-height:.95;text-align:left;position:absolute;left:55px;top:28px}
+#pack.torn .wrapper-title+small{display:none}
+@keyframes discard-wrap{0%{left:calc(50% - 98px);top:calc(50% + 22px);transform:rotate(-5deg);width:197px;height:70px;opacity:.86}100%{left:8%;top:12%;transform:rotate(-26deg) scaleY(.84);width:106px;height:63px;opacity:.79}}
+@media(max-width:740px){#pack.torn{left:3%;top:10%;width:83px;height:52px;animation-name:discard-wrap-small}#pack.torn svg{width:48px;height:41px;top:12px}#pack.torn .wrapper-title{font-size:8px;left:42px;top:23px}}
+@keyframes discard-wrap-small{0%{left:calc(50% - 98px);top:calc(50% + 22px);transform:rotate(-5deg);width:197px;height:70px;opacity:.86}100%{left:3%;top:10%;transform:rotate(-26deg) scaleY(.84);width:83px;height:52px;opacity:.79}}
+/* A fixed underlying face and a translated top face occupy separate planes.
+   Each is clipped against the reveal aperture, so neither can spill into controls. */
+#deck{--pull:0px}
+#deck .peek-card{position:absolute;inset:0;z-index:1;pointer-events:none;clip-path:inset(0 0 calc(100% - var(--pull)) 0 round 8px);transition:clip-path .20s}
+#deck .active-card{transform:translateY(var(--pull));transition:transform .20s,clip-path .20s;clip-path:inset(-12px -12px calc(var(--pull) - 12px) -12px)}
+#deck.dragging .peek-card,#deck.dragging .active-card{transition:none}
+#deck.committing .active-card,#deck.dragging .active-card{clip-path:inset(0 -6px var(--pull) -6px)}
+#deck.committing .peek-card,#deck.committing .active-card{transition-duration:.23s}
+.stage.practice:after{content:'PRACTICE · NO POINTS';font-size:9px;font-weight:800;letter-spacing:.14em;color:#385d44;position:absolute;right:25px;top:25px}
+#share-fallback{display:block;max-width:100%;margin-top:10px;width:28rem;border:1px solid #849785;background:#fffdf4;color:inherit;padding:8px;border-radius:6px;font:inherit}
+.archive-mark{min-height:130px;display:grid;place-items:center;color:#486c52;font:500 60px Georgia,serif;background:#dce7ce;border-radius:12px}
+.active-card .art.rose.foil-live:after{inset:0;transform:none;transition:none;background:radial-gradient(ellipse at var(--foil-x,50%) var(--foil-y,40%),#fff9 0%,#e8d9ff91 16%,#8fead567 28%,transparent 60%),repeating-linear-gradient(115deg,transparent 0 10px,#fbe9b52c 12px,#c3baf53d 14px,transparent 18px 30px);opacity:.9}
+.stage.shop-empty.practice-offer:after{display:none}
+.stage.shop-empty.practice-offer #hint{display:block!important;text-align:center;padding:0 12px}
+#deck.dragging .active-card{mask-image:linear-gradient(to bottom,#000 calc(100% - var(--pull) - 5px),transparent calc(100% - var(--pull)))}
+.stage.late-held:after{content:'HELD PACK · NO CAMPAIGN POINTS';font-size:9px;font-weight:800;letter-spacing:.14em;color:#385d44;position:absolute;right:25px;top:25px}
