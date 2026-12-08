@@ -4,3 +4,6 @@
 /.amplify/
 /amplify.local.json
 /.env*
+__pycache__/
+/node_modules/
+/.secrets/

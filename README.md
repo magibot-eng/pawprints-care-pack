@@ -44,3 +44,7 @@ The opening sequence and purchase-to-collection decisions are captured in [NBA T
 ## Toolkit evidence
 
 AWS CLI 2.43.5 installed the official `aws-amplify` v3 skill for Codex. The installed skill's frontend-only workflow produced `amplify.jsonc` with `aws amplifygen3 local init --type frontend-only`; its preview workflow was used for the real Amplify deployment. The initial Amplify deployment ID was `gcf5ds61jp`. Document the exact final deployment ID and reproduce the signed-out ship gate before submission.
+
+## Pack generator and judging evidence
+
+See [competition and UX acceptance](docs/competition-validation.md) for the local Bedrock CLI/MCP tool, its limitations, and how to verify the judging criteria.

@@ -1,7 +1,5 @@
-# Staged backend sketch — not deployed
+# Staged Amplify Gen 3 backend
 
-`campaign-schema.sql` is an unexecuted migration sketch, deliberately outside `migrations/` so Amplify cannot silently apply it. No PostgreSQL instance or RLS API tests have been run for this sketch. Move a reviewed version into a newly generated `migrations/*.sql` file only after the fullstack SDK/server work is ready.
+`campaign-schema.sql` implements the cloud data layer. It lives outside `migrations/` until the account backend is explicitly enabled. `test-sql.mjs` applies it to real PostgreSQL via PGlite and verifies access controls and contest rules. No AWS Auth or PostgREST endpoint is provisioned or tested by this project yet.
 
-A trusted server handler must verify the signed-in session, issue card outcomes from the frozen campaign manifest, insert an opening and collection/point rows in one transaction, and refresh the public standings. It must not accept an owner ID or score as authority from the client. The schema's trigger validates server time and uses campaign rules to determine points; uniqueness guards retries. Client roles receive no INSERT/UPDATE/DELETE grants to openings, collection, points, campaign manifests or standings. The ingestion role also cannot impersonate users at an unauthenticated endpoint.
-
-Public standings are a denormalized opt-in projection containing a random public entry ID, pseudonym, campaign and score. They contain no auth user ID or email. The server must remove the projection immediately on opt-out; opt-out and projection deletion belong in the same trusted transaction. Until that endpoint exists, public opt-in updates must not be exposed through direct browser writes. The profile grant intentionally allows only display-name updates; the consent endpoint owns the opt-in field.
+`make-campaign-seed.mjs` creates an inspectable SQL transaction from a validated local five-case manifest. It does not run the SQL, start a campaign or mutate AWS. See [backend setup](../docs/aws-backend.md).

@@ -1,4 +1,4 @@
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {resolve} from 'node:path';
 const photoMode=process.argv.includes('--private-photos'), out=resolve(photoMode?'private-review':'dist');
 const data=JSON.parse(readFileSync('data/appeals.json','utf8'));
@@ -18,8 +18,22 @@ for(const row of data.rows){
 }
 let html=readFileSync('src/template.html','utf8')
  .replace('__DATA__',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
- .replace('__STYLE__',()=>readFileSync('src/style.css','utf8')+'\n'+readFileSync('src/shop.css','utf8'))
- .replace('__APP__',()=>readFileSync('src/app.js','utf8')+'\n'+readFileSync('src/campaign.js','utf8')+'\n'+readFileSync('src/shop.js','utf8'));
+ .replace('__STYLE__',()=>['style','shop','account','routes'].map(n=>readFileSync('src/'+n+'.css','utf8')).join('\n'))
+ .replace('__APP__',()=>['app','campaign','shop','account','routes'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
 mkdirSync(out,{recursive:true});
+const backendUrl=process.env.AMPLIFY_BACKEND_URL;
+const publicKey=process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
+const accountPath=out+'/account-bootstrap.js';
+if (!photoMode && (backendUrl || publicKey)) {
+  if(!backendUrl || !publicKey) throw new Error('Amplify Account configuration is incomplete.');
+  const u=new URL(backendUrl);
+  if(u.protocol!=='https:' || u.username || u.password) throw new Error('Invalid Amplify Account HTTPS URL');
+  if(!/^[A-Za-z0-9._~+-]{16,512}$/.test(publicKey)) throw new Error('Unexpected Amplify publishable key format');
+  const {build}=await import('esbuild');
+  await build({entryPoints:['src/account-bootstrap.mjs'],outfile:accountPath,platform:'browser',bundle:true,format:'iife',minify:true,define:{
+    __PAW_PUBLIC_BACKEND_URL__:JSON.stringify(backendUrl),__PAW_PUBLIC_BACKEND_KEY__:JSON.stringify(publicKey)
+  }});
+  html=html.replace('</body>','<script defer src="./account-bootstrap.js"></script></body>');
+}else rmSync(accountPath,{force:true});
 writeFileSync(out+'/index.html',html);
 console.log('Built '+out+'/index.html');
