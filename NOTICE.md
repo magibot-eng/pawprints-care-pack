@@ -1,0 +1,1 @@
+The MIT license covers the original Pawprints software. Third-party names, original appeal content and photographs are not licensed by this repository. No source photographs or private review builds are included. BC SPCA is not affiliated with the project.

@@ -1,0 +1,26 @@
+name: Refresh public appeal feed
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 15 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: public-appeal-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch public case metadata, not photographs
+        run: python3 tools/sync.py
+      - name: Check static build
+        run: npm run build
+      - name: Commit validated snapshot only
+        run: |
+          git add -- data/appeals.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Refresh public BC SPCA appeals"
+          git push

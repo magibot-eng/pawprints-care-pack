@@ -1,0 +1,6 @@
+/dist/
+/private-review/
+/.private-photos/
+/.amplify/
+/amplify.local.json
+/.env*
