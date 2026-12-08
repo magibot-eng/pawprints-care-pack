@@ -61,11 +61,6 @@ body[data-screen=rip] #rip-view #deck{
 .rip3d-seam-cue{position:absolute;transform:translate(-50%,-50%);z-index:2;pointer-events:none}
 .rip3d-seam-cue svg *{stroke:#18251e}
 .stage:has(#pack.peeling){cursor:grabbing}
-.stage:has(#pack.peeling) .rip-controls::before{
-  content:"Keep pulling left";position:absolute;bottom:100%;color:#ffe4a9;font:650 14px system-ui;
-}
-.stage:has(#pack.release-ready) .rip-controls::before{content:"Release to open"}
-.stage:has(#pack.opening) .rip-controls::before{content:none}
 .rip-controls{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:35px}
 .stage .rip-controls :is(#action,#practice-pack,#flip){margin:0;box-shadow:none}
 .stage .rip-controls #flip{background:transparent;color:var(--paper);border:1px solid #d9cda57a;text-decoration:none}
@@ -85,10 +80,9 @@ body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
 #grid .printed,#detail .printed{display:block;width:100%;height:auto;aspect-ratio:5/7}
 #grid .printed{box-shadow:0 3px 4px #0003,0 10px 20px #10262529;transition:transform .18s}
 .printed.foil-print::after{
-  content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
-  background:linear-gradient(115deg,transparent 36%,#6bedff42 43%,#fff9ca80 48%,#ffa6ed45 52%,transparent 61%);
+  content:"";position:absolute;inset:67.14% 2% auto;height:.45%;pointer-events:none;
+  background:linear-gradient(110deg,transparent 28%,#fff6ce 49%,transparent 70%);
   background-size:220% 100%;background-position:var(--light,65%) center;
-  mask-image:linear-gradient(to bottom,#000,#0004 20%,#0002 64%,#000 95%);
 }
 #grid .foil-print:hover{--light:35%}
 #inspect{width:min(960px,calc(100% - 28px));padding:clamp(20px,4vw,48px);max-height:94dvh;overscroll-behavior:contain}
@@ -105,7 +99,6 @@ body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
 .inspect-turn.is-back{--side:180deg}
 .inspect-turn>*{position:absolute;inset:0;backface-visibility:hidden;box-shadow:0 8px 24px #15281d40}
 .inspect-turn .card-back{transform:rotateY(180deg)}
-#inspect #back{display:block;margin:16px 0 0 auto}
 #inspect #share-fallback{width:100%}
 @media(max-width:650px){
   #inspect #detail{grid-template-columns:1fr;gap:var(--paw-gap)}
@@ -124,7 +117,6 @@ body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
   .stage #pack .seal::before,.rip3d-seam-cue,.inspect-turn,#grid .printed{animation:none!important;transition:none!important}
 }
 
-.photo-credit{display:block;color:var(--soft);margin-top:-9px;font-size:12px}
 .stage:not([data-rip3d=ready]) #pack.peeling .seal{
   transform:none;clip-path:inset(0 calc(var(--tear)*100%) 0 0);
 }
@@ -154,7 +146,90 @@ body[data-screen=rip] #rip-view #recap{
     grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
     width:min(100%,34svh);margin:20px auto;
   }
-  body[data-screen=rip] #recap #grid .printed:last-child:nth-child(odd){
+  body[data-screen=rip] #recap #grid>:last-child:nth-child(odd){
     grid-column:1/-1;justify-self:center;width:calc((100% - 12px)/2);
   }
 }
+
+/* The gesture sits immediately below the object. Tappable alternatives use
+   the same type and focus ring without competing with the brass tab. */
+#rip-view .stage #hint{
+  order:1;margin:24px 0 0;color:var(--paper);font:500 15px/1.45 var(--paw-ui);
+  max-width:100%;text-wrap:balance;
+}
+#rip-view .stage .rip-controls{order:2;margin:3px 0 0;gap:8px}
+#rip-view .stage .rip-controls :is(#action,#flip),
+#inspect #detail #inspect-flip{
+  min-height:44px;padding:8px 12px;background:transparent;border:1px solid transparent;box-shadow:none;
+  font:600 14px/1.35 var(--paw-ui);text-decoration:underline;text-underline-offset:4px;
+}
+#rip-view .stage .rip-controls :is(#action,#flip){color:#e4c992;text-decoration-color:#ac9058}
+#rip-view .stage .rip-controls :is(#action,#flip):hover:not(:disabled){
+  background:#fff6dc0d;border-color:transparent;color:#fff4d5;
+}
+#rip-view .stage #deck::before{
+  content:attr(data-position);position:absolute;bottom:calc(100% + 16px);left:0;right:0;
+  text-align:center;color:#ebd4a3;font:var(--paw-label);letter-spacing:.18em;
+  font-variant-numeric:tabular-nums;pointer-events:none;
+}
+#deck.arriving::before{visibility:hidden}
+#rip-view .stage.practice::after,#rip-view .stage.late-held::after{
+  top:22px;left:50%;right:auto;transform:translateX(-50%);text-align:center;
+  color:#e8cf98;font:var(--paw-label);letter-spacing:.1em;
+}
+#rip-view .stage.practice::after{content:"Practice"}
+#rip-view .stage.late-held::after{content:"Collection only"}
+#inspect #detail .story-copy{min-width:0}
+.story-copy p:not(.eyebrow){max-width:40ch;color:var(--ink);margin:0 0 var(--paw-gap)}
+.story-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#inspect #detail .story-actions :is(button,a.primary){margin:0}
+#inspect #detail #inspect-flip{margin:6px 0 0;color:var(--ink)}
+.inspect-turn{margin-bottom:0}
+#inspect #close{display:grid;place-items:center;border:0;font-size:26px;line-height:1;color:var(--ink)}
+#inspect #close:hover{background:#153b2d0c}
+#inspect .inspect-turn .printed,#grid .printed{border-radius:3.6% / 2.57%}
+#grid .print-slot{min-width:0;text-align:center}
+#grid .print-slot small{display:block;margin-top:7px;font:600 13px/1.4 var(--paw-ui);color:var(--soft)}
+#grid .locked-print{
+  display:grid;place-items:center;aspect-ratio:5/7;align-self:start;border:1px solid var(--paw-rule);
+  border-radius:3.6% / 2.57%;background:linear-gradient(145deg,#17372a08,#a38b540d);
+  color:var(--soft);font:400 clamp(22px,3vw,36px)/1 var(--paw-display);
+  font-variant-numeric:tabular-nums;
+}
+#grid .printed{align-self:start}
+body[data-screen=collection] #grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:740px){body[data-screen=collection] #grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){
+  #inspect{padding:50px var(--paw-gutter) var(--paw-gap)}
+  #inspect #detail{gap:8px}
+  .inspect-turn{width:min(62vw,37dvh)}
+  #inspect #detail #pet-name{margin-bottom:10px}
+  #rip-view .stage.practice::after,#rip-view .stage.late-held::after{top:63px}
+  body[data-screen=rip] #rip-award{top:12px;max-width:34vw;white-space:normal;text-align:center}
+}
+@media(max-height:600px){
+  #rip-view .stage #hint{margin-top:9px;font-size:13px}
+  #rip-view .stage #deck::before{bottom:calc(100% + 4px)}
+}
+
+body[data-screen=rip]:has(#recap:not([hidden])){background:var(--parchment)}
+body[data-screen=rip] #rip-view #recap{max-width:calc(1184px + 2 * var(--paw-gutter));padding-block:clamp(28px,5svh,54px)}
+#recap #grid{gap:var(--paw-gap)}
+#recap #grid .printed{box-shadow:0 2px 3px #132d241a,0 8px 17px #132d2421}
+#recap #grid .printed:hover{outline:2px solid var(--brass);outline-offset:3px}
+#inspect #detail #pet-name{overflow-wrap:anywhere}
+#inspect #detail .story-actions #share-detail{border-color:var(--paw-rule)}
+#rip-view .stage #rip-award{
+  background:transparent;color:#f4d293;border:0;box-shadow:none;
+  font:var(--paw-label);letter-spacing:.035em;max-width:none;white-space:nowrap;
+}
+@media(max-width:480px){
+  #rip-view .stage #rip-award{top:25px;font-size:10px}
+}
+
+/* The collection heading already gives the unique count. */
+body[data-screen=collection] #campaign-profile .campaign-profile-line>span:first-of-type{display:none}
+#rip-view #recap #split{border-color:var(--paw-rule);background:var(--paper);border-radius:var(--paw-corner)}
+#rip-view #recap #split summary{font:var(--paw-control)}
+#rip-view #recap #reset{border-color:var(--paw-rule)}
+#rip-view #recap .campaign-profile-line{border-color:var(--paw-rule);color:var(--soft)}

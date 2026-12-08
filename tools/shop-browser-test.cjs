@@ -39,7 +39,7 @@ async function run(browser, width, scenario, date) {
 
 async function fits(p, selector) {
   await p.locator(selector).waitFor();
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  assert.ok(await p.evaluate(width => document.documentElement.scrollWidth <= width && innerWidth <= width, p.viewportSize().width),
     selector + ' overflows the viewport');
 }
 const summary = p => p.evaluate(() => {
@@ -103,6 +103,147 @@ async function buy(p, quantity) {
   await p.waitForURL(/#rip$/);
 }
 
+const packsKey = 'pawprints-demo-packs-v1';
+const savedPacks = p => p.evaluate(key => JSON.parse(localStorage.getItem(key)), packsKey);
+const replacePacks = async (p, value) => {
+  await p.evaluate(([key, state]) => localStorage.setItem(key, JSON.stringify(state)), [packsKey, value]);
+  await p.reload();
+};
+async function catalogIds(p) {
+  const data = JSON.parse(await p.textContent('#story-data'));
+  return new Set((data.catalog || data.rows).map(row => String(row.id)));
+}
+function allocations(state, catalog) {
+  return state.inventory.map(({id, caseIds}) => {
+    assert.ok(Array.isArray(caseIds), 'Missing caseIds for ' + id);
+    assert.equal(caseIds.length, 5);
+    assert.equal(new Set(caseIds.map(String)).size, 5, 'Repeated case in ' + id);
+    for (const value of caseIds) assert.ok(catalog.has(String(value)), 'Unknown case ' + value);
+    return {id, caseIds};
+  });
+}
+async function assertReveal(p, chosen, page) {
+  await p.waitForSelector('.active-card[data-card="' + page + '"]');
+  const state = await savedPacks(p);
+  assert.equal(state.active.id, chosen.id);
+  assert.equal(state.active.page, page);
+  assert.deepEqual(state.active.caseIds, chosen.caseIds);
+  assert.deepEqual(state.inventory.find(item => item.id === chosen.id).caseIds, chosen.caseIds);
+  const alt = await p.locator('.active-card .face img').getAttribute('alt');
+  assert.equal(alt.match(/appeal (\d+)/i)?.[1], String(chosen.caseIds[page]),
+    'The revealed print must match its allocated catalog case');
+}
+
+async function packPool(p) {
+  const catalog = await catalogIds(p);
+  assert.ok(catalog.size>5,'A random five-card pack needs a larger edition');
+  assert.equal(await p.innerText('#edition-count'),String(catalog.size));
+  // Fix both random sources inside this disposable context only. Different
+  // packs may legitimately overlap or match under real random draws.
+  await p.evaluate(() => {
+    let seed = 0x51a7cafe;
+    const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0);
+    Math.random = () => next() / 4294967296;
+    crypto.getRandomValues = array => {
+      for (let i = 0; i < array.length; i++) array[i] = next();
+      return array;
+    };
+  });
+  await buy(p, 6);
+  const issued = allocations(await savedPacks(p), catalog);
+  assert.equal(issued.length, 6);
+  const draws = issued.map(({caseIds}) => JSON.stringify([...caseIds].sort()));
+  assert.ok(new Set(draws).size > 1, 'The seeded order must draw independently for each pack');
+  for (const number of [6, 1, 4]) {
+    await choose(p, number);
+    assert.deepEqual(allocations(await savedPacks(p), catalog), issued);
+  }
+  await p.reload();
+  await staged(p, 6, 4);
+  assert.deepEqual(allocations(await savedPacks(p), catalog), issued);
+  const chosen = issued[3];
+  await p.click('#action');
+  await assertReveal(p, chosen, 0);
+  await p.click('#action');
+  await assertReveal(p, chosen, 1);
+  await p.reload();
+  await assertReveal(p, chosen, 1);
+  // A corrupt resume record must not replace an intact issued pack.
+  const damaged = await savedPacks(p);
+  for (const conflicting of [undefined, ['unknown-case', ...chosen.caseIds.slice(1)], [...chosen.caseIds].reverse()]) {
+    damaged.active.caseIds = conflicting;
+    await replacePacks(p, damaged);
+    await assertReveal(p, chosen, 1);
+  }
+  assert.deepEqual(allocations(await savedPacks(p), catalog), issued);
+  await p.click('#action');
+  await assertReveal(p, chosen, 2);
+  // Complete two independently allocated packs and compare the binder to
+  // their union. Overlap is allowed across packs and scores only once.
+  const seen=new Set();
+  for(const [pack,start] of [[chosen,3],[issued[0],0]]){
+    if(!start)await choose(p,1);
+    for(let i=start;i<5;i++){
+      await p.click('#action');
+      await assertReveal(p,pack,i);
+    }
+    await p.waitForSelector('#recap');
+    assert.deepEqual(await p.locator('#grid [data-case]').evaluateAll(nodes=>nodes.map(el=>el.dataset.case)),pack.caseIds);
+    pack.caseIds.forEach(id=>seen.add(String(id)));
+    assert.equal(await p.innerText('#tally'),seen.size+' of '+catalog.size);
+    assert.equal((await summary(p)).points,seen.size*20);
+  }
+  await p.goto(entry+'#collection');
+  await p.waitForSelector('#grid [data-case]');
+  assert.equal(await p.locator('#grid [data-case]').count(),seen.size);
+  assert.equal(await p.locator('#grid .locked-print').count(),catalog.size-seen.size);
+}
+
+async function legacyPacks(p) {
+  const catalog = await catalogIds(p);
+  const ids = [...catalog].slice(0,5);
+  const old = number => ({number, id:'legacy-' + number, opened:false});
+  await replacePacks(p, [old(1)]);
+  const migrated = await savedPacks(p);
+  const original = allocations(migrated, catalog);
+  assert.equal(original.length, 1);
+  const inventory = [
+    ...migrated.inventory, old(2),
+    {...old(3), caseIds:[ids[0], ...ids.slice(0,4)]},
+    {...old(4), caseIds:['unknown-case', ...ids.slice(1)]},
+    {...old(5), caseIds:ids.slice(0,4)}
+  ];
+  await replacePacks(p, {...migrated, inventory});
+  const repaired = allocations(await savedPacks(p), catalog);
+  assert.equal(repaired.length, 5);
+  assert.deepEqual(repaired[0], original[0]);
+  assert.equal((await summary(p)).sealed, 5);
+  await p.reload();
+  assert.deepEqual(allocations(await savedPacks(p), catalog), repaired);
+  await p.locator('.tray-pack').last().click();
+  await p.click('#action');
+  await assertReveal(p, repaired[4], 0);
+  // If neither record identifies the current face, a repaired pack must wait
+  // for an explicit tear instead of scoring an unseen replacement on reload.
+  const damaged=await savedPacks(p), before=await summary(p);
+  damaged.inventory[4].caseIds[0]='removed';
+  damaged.active.caseIds[0]='removed';
+  await replacePacks(p,damaged);
+  await staged(p,5,5);
+  assert.deepEqual(await summary(p),{...before,sealed:5});
+  assert.equal((await savedPacks(p)).active,null);
+  const originalOrder=['1613','1606','1601','1596','1574'];
+  if(originalOrder.every(id=>catalog.has(id))){
+    const originalPack={...old(9),opened:true};
+    await replacePacks(p,{inventory:[originalPack],active:{id:originalPack.id,page:2}});
+    await assertReveal(p,{...originalPack,caseIds:originalOrder},2);
+    const resumed=await summary(p);
+    await p.reload();
+    await assertReveal(p,{...originalPack,caseIds:originalOrder},2);
+    assert.deepEqual(await summary(p),resumed,'Reload must never score the same face twice');
+  }
+}
+
 async function purchaseDuringReveal(p) {
   await buy(p, 1);
   await staged(p, 1, 1);
@@ -140,6 +281,7 @@ async function purchaseDuringReveal(p) {
 
 async function orderAndResume(p) {
   await fits(p, '#purchase-packs');
+  assert.ok(await p.locator('#shop-pack-visual').evaluate(el=>el.clientHeight>150&&el.clientWidth>260),'Product artwork must have visible dimensions');
   assert.match(await p.locator('#shop-view').innerText(), /no charge|no payment/i);
   await p.click('#quantity-more');
   assert.equal(await p.innerText('#purchase-total'), 'C$10.00');
@@ -226,19 +368,86 @@ async function finishPack(p) {
 async function signedOutPractice(p) {
   await fits(p, '#shop-practice');
   assert.equal(await p.isVisible(review), false);
+  assert.equal((await p.textContent('#shop-practice')).trim(), 'Open a free demo pack');
   await p.click('#shop-practice');
-  await p.waitForSelector('.active-card');
-  assert.match(p.url(), /#rip$/);
+  await p.waitForURL(/#rip$/);
+  await fits(p, '#pack:not(.torn)');
+  assert.equal(await p.locator('.active-card').count(), 0, 'Practice must wait for a deliberate opening');
+  assert.deepEqual(await summary(p), {points:0, cardCount:0, sealed:0});
+  // Open via the keyboard-accessible control, independently of the pointer tear tests.
+  const opener = p.getByRole('button', {name:'Open practice pack without dragging'});
+  await opener.press('Enter');
+  await p.waitForSelector('.active-card[data-card="0"]');
+  assert.deepEqual(await summary(p), {points:0, cardCount:0, sealed:0});
   await p.click('#action');
   await p.waitForSelector('.active-card[data-card="1"]');
   await finishPack(p);
   assert.deepEqual(await summary(p), {points:0, cardCount:0, sealed:0});
 }
 
+async function sampleStandings(p) {
+  const title = p.locator('#landing-standings-title');
+  const rows = p.locator('#landing-board li');
+  const read = async () => {
+    await fits(p, '#landing-board li:first-child');
+    assert.equal((await title.textContent()).trim(), 'Sample standings');
+    assert.equal(await rows.count(), 5);
+    return rows.allInnerTexts();
+  };
+  const samples = await read();
+  const names = await rows.evaluateAll(items => items.map(row => row.children[1].textContent.trim()));
+  assert.equal(new Set(names).size, 5);
+  assert.ok(names.every(Boolean));
+  const checkStorage = async () => {
+    const stored = await p.evaluate(() => JSON.stringify([localStorage, sessionStorage, window.testStorageWrites]));
+    for (const name of names) assert.ok(!stored.includes(name), 'Sample name persisted: ' + name);
+    assert.deepEqual(await summary(p), {points:0, cardCount:0, sealed:0});
+  };
+  await checkStorage();
+  // Also catch temporary writes that are removed before the next assertion.
+  await p.addInitScript(() => {
+    window.testStorageWrites = [];
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      window.testStorageWrites.push([String(key), String(value)]);
+      return write.call(this, key, value);
+    };
+  });
+  await p.reload();
+  assert.deepEqual(await read(), samples, 'Sample names, scores and order should survive reload unchanged');
+  await checkStorage();
+
+  // The ordinary backend-ready event must replace the entire example list,
+  // including its heading, even when only one real public result is available.
+  await p.evaluate(() => {
+    window.pawprintsBackend = {
+      from(table) {
+        const rows = table === 'campaigns'
+          ? [{id:'live-campaign', ends_at:new Date(Date.now()+86400000).toISOString()}]
+          : table === 'campaign_standings' ? [{pseudonym:'Live Otter', score:47}] : [];
+        const query = {
+          select:()=>query, eq:()=>query, lte:()=>query, gt:()=>query, order:()=>query, limit:()=>query,
+          then:(ok, fail)=>Promise.resolve({data:rows}).then(ok, fail)
+        };
+        return query;
+      }
+    };
+    window.dispatchEvent(new Event('paw:backend-ready'));
+  });
+  await rows.filter({hasText:'Live Otter'}).waitFor();
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.first().innerText(), /47/);
+  assert.doesNotMatch(await title.innerText(), /sample/i);
+  await checkStorage();
+}
+
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.PAW_CHROMIUM || undefined});
   try {
     for (const width of [1440,390]) {
+      await run(browser, width, packPool, open);
+      await run(browser, width, legacyPacks, open);
+      await run(browser, width, sampleStandings, closed);
       await run(browser, width, signedOutPractice, closed);
       await run(browser, width, orderAndResume, open);
       await run(browser, width, purchaseDuringReveal, open);

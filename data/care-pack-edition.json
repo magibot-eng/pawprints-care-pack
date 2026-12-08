@@ -1,0 +1,95 @@
+{
+  "rows": [
+    {
+      "id": "1613",
+      "name": "Figaro",
+      "species": "Cat",
+      "need": "Medical Emergency",
+      "story": "This curious young feline jumped into a tub of boiling water, suffering severe burns to all four paws, his legs, and…",
+      "tone": "clay",
+      "url": "https://medical.spca.bc.ca/animal/1613/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-07T141734.519-880x495.png"
+    },
+    {
+      "id": "1606",
+      "name": "Dorthea",
+      "species": "Cat",
+      "need": "Medical Emergency",
+      "story": "Young mama Dorthea arrived in our care with a life-threatening infection and five tiny, day-old kittens who depended on her.",
+      "tone": "olive",
+      "url": "https://medical.spca.bc.ca/animal/1606/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-dorthea-kittens-880x495.png"
+    },
+    {
+      "id": "1601",
+      "name": "19 cats and kittens",
+      "species": "Cat",
+      "need": "Medical Emergency",
+      "story": "Over several days, 19 cats and kittens arrived in BC SPCA care from an overrun property in desperate need of help.",
+      "tone": "blue",
+      "url": "https://medical.spca.bc.ca/animal/1601/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-19-cats-and-kittens-1-880x495.png"
+    },
+    {
+      "id": "1596",
+      "name": "Spot",
+      "species": "Dog",
+      "need": "Medical Emergency",
+      "story": "Living outdoors, Spot and nine other dogs were in desperate need of safety and care.",
+      "tone": "gold",
+      "url": "https://medical.spca.bc.ca/animal/1596/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/11/me-gallery-spot-880x495.png"
+    },
+    {
+      "id": "1574",
+      "name": "Fluffy",
+      "species": "Cat",
+      "need": "Medical Emergency",
+      "story": "Her face was so swollen that one of her eyes could barely open.",
+      "tone": "rose",
+      "url": "https://medical.spca.bc.ca/animal/1574/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/11/Medical-emergency-gallery-Fluffy-633136--880x495.png"
+    },
+    {
+      "id": "1583",
+      "name": "Lindsay",
+      "species": "Animal",
+      "need": "Medical Emergency",
+      "story": "When her guardian couldn’t find housing that would allow pets, Lindsay suddenly found herself searching for a new beginning.",
+      "tone": "clay",
+      "url": "https://medical.spca.bc.ca/animal/1583/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/11/Medical-emergency-gallery-lindsay-590010--880x495.png"
+    },
+    {
+      "id": "1577",
+      "name": "Ringo and Joey",
+      "species": "Animal",
+      "need": "Medical Emergency",
+      "story": "When Joey and Ringo’s guardian became ill, they turned to the BC SPCA for help caring for these cherished companions.",
+      "tone": "olive",
+      "url": "https://medical.spca.bc.ca/animal/1577/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/11/Medical-emergency-gallery-Fluffy-633136-2-880x495.png"
+    },
+    {
+      "id": "1592",
+      "name": "London",
+      "species": "Cat",
+      "need": "Medical Emergency",
+      "story": "At two months old, this kitten was found laying on the side of the road, thin, injured and afraid.",
+      "tone": "blue",
+      "url": "https://medical.spca.bc.ca/animal/1592/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/11/me-gallery-wild-arc-raccoon-2-880x495.png"
+    },
+    {
+      "id": "1588",
+      "name": "Raccoon",
+      "species": "Animal",
+      "need": "Medical Emergency",
+      "story": "A young female raccoon’s life changed forever when her paw became caught in a trap.",
+      "tone": "gold",
+      "url": "https://medical.spca.bc.ca/animal/1588/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/11/me-gallery-wild-arc-raccoon2-880x495.png"
+    }
+  ],
+  "checked": "2026-12-08"
+}

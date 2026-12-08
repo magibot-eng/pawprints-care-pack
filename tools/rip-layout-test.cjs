@@ -31,12 +31,41 @@ const target=privateMode?pathToFileURL(resolve('private-review/index.html')).hre
       await page.locator('#place-order').click();
       await page.waitForURL(/#rip$/);
       assert.equal(await page.evaluate(()=>window.pawShop.remaining()),2);
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'action');
       await page.reload();
       const rail=page.locator('#rail-items button');
       await rail.last().waitFor();
       assert.equal(await rail.count(),2);
       assert.equal(await page.evaluate(()=>window.pawShop.remaining()),2);
+      // Exercise the public staging API during the active campaign, with
+      // two paid packs in storage. Keyboard practice cannot consume either.
+      const summary=()=>page.evaluate(()=>{
+        const {points,cardCount}=window.pawCampaign.getSummary();
+        return {points,cardCount,sealed:window.pawShop.remaining()};
+      });
+      const catalog=await page.evaluate(()=>JSON.parse(document.querySelector('#story-data').textContent).rows.map(row=>String(row.id)));
+      assert(catalog.length>5);
+      const verifyDraw=async()=>{
+        const ids=await page.evaluate(()=>window.pawGetPackDraw().map(String));
+        assert.equal(ids.length,5);
+        assert.equal(new Set(ids).size,5);
+        assert(ids.every(id=>catalog.includes(id)));
+        assert.equal(await page.locator('.active-card[data-card="0"]').getAttribute('data-case'),ids[0]);
+        return ids;
+      };
+      const beforePractice=await summary();
+      await page.evaluate(()=>window.pawStagePractice());
+      await page.locator('#action:enabled').waitFor();
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'action');
+      assert.equal(await page.locator('.active-card').count(),0);
+      await page.keyboard.press('Enter');
+      await page.locator('.active-card[data-card="0"]').waitFor();
+      await verifyDraw();
+      assert.equal((await page.textContent('#tally')).trim(),'0 of '+catalog.length);
+      assert.deepEqual(await summary(),beforePractice);
+      await page.reload();
       await rail.last().click();
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'action');
       assert.match(page.url(),/#rip$/);
       assert.equal(await page.locator('#shop-view').isVisible(),false);
       const open=await page.locator('.stage').evaluate(el=>{const c=getComputedStyle(el),e=getComputedStyle(el,'::before');return {width:el.getBoundingClientRect().width,viewport:innerWidth,border:c.borderRadius,frame:e.content};});
@@ -69,7 +98,16 @@ const target=privateMode?pathToFileURL(resolve('private-review/index.html')).hre
       await page.keyboard.press('Escape');
       await dialog.waitFor({state:'hidden'});
       assert(await front.isVisible());
-      assert.equal(await page.evaluate(()=>window.pawShop.remaining()),1);
+      const draw=await verifyDraw();
+      assert.equal((await page.textContent('#tally')).trim(),'1 of '+catalog.length);
+      const paid=await summary();
+      assert.equal(paid.sealed,1);
+      assert.equal(paid.cardCount,beforePractice.cardCount+1);
+      assert(paid.points>beforePractice.points);
+      await page.reload();
+      await front.waitFor();
+      assert.deepEqual(await verifyDraw(),draw);
+      assert.deepEqual(await summary(),paid);
       const body=await page.locator('body').getAttribute('data-screen');
       assert.equal(body,'rip');
       assert.deepEqual(errors,[]);

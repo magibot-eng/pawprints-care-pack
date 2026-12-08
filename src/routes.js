@@ -4,6 +4,9 @@
   const shopTargets={tray:'#tray-title',quantity:'#pack-quantity'};
   const resolve=()=>{const tag=location.hash.slice(1).toLowerCase();return mode.has(tag)?tag:'shop';};
   let publicCampaign=null, publicRows=[], checkingBoard=false;
+  // These examples exist only in this view. Never merge them into account or score data.
+  const examples=[['Cedar Finch',100],['Moss & Maple',80],['Harbour Fox',60],['Rainy Otter',40],['Fern Scout',20]]
+    .map(([pseudonym,score])=>({pseudonym,score}));
   function countdown(end){
     const time=Date.parse(end)-Date.now();
     if(!Number.isFinite(time))return '';
@@ -15,20 +18,33 @@
     const stageStatus=q('#campaign .campaign-status');
     q('#landing-time').textContent=(publicCampaign&&countdown(publicCampaign.ends_at))||stageStatus?.textContent||'Campaign dates unavailable';
     q('#landing-local-points').textContent=String(window.pawCampaign?.getSummary().points||0);
-    const dst=q('#landing-board'), sig=JSON.stringify(publicRows);
-    if(dst.dataset.signature===sig)return;dst.dataset.signature=sig;
-    if(!publicRows.length){dst.replaceChildren(Object.assign(document.createElement('p'),{textContent:'No public standings yet.'}));return;}
+    const sample=!publicRows.length, rows=sample?examples:publicRows;
+    const dst=q('#landing-board'), sig=JSON.stringify([sample,rows,publicCampaign?.id]);
+    if(dst.dataset.signature===sig)return;
+    dst.dataset.signature=sig;
+    q('#landing-standings-title').textContent=sample?'Sample standings':'Campaign standings';
+    const dates=q('#landing-dates');
+    dates.textContent='December 8–17, 2026 · Pacific time';
+    if(publicCampaign){
+      const start=Date.parse(publicCampaign.starts_at), end=Date.parse(publicCampaign.ends_at)-1;
+      const fmt=new Intl.DateTimeFormat('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:'America/Vancouver'});
+      dates.textContent=Number.isFinite(start)&&end>=start?fmt.formatRange(start,end)+' · Pacific time':'';
+    }
     const list=document.createElement('ol');
-    for(const [i,row] of publicRows.entries()){const item=document.createElement('li');for(const part of [i+1,row.pseudonym,row.score+' pts'])item.append(Object.assign(document.createElement('span'),{textContent:String(part)}));list.append(item);}
+    for(const [i,row] of rows.entries()){const item=document.createElement('li');for(const part of [i+1,row.pseudonym,row.score+' pts'])item.append(Object.assign(document.createElement('span'),{textContent:String(part)}));list.append(item);}
     dst.replaceChildren(list);
   }
   async function fetchPublicBoard(){
     const client=window.pawprintsBackend;
     if(!client||checkingBoard)return;checkingBoard=true;
     try{
-      const now=new Date().toISOString(), list=await client.from('campaigns').select('id,ends_at').eq('published',true).lte('starts_at',now).gt('ends_at',now).order('starts_at',{ascending:false}).limit(1);
+      const now=new Date().toISOString(), list=await client.from('campaigns').select('id,starts_at,ends_at').eq('published',true).lte('starts_at',now).gt('ends_at',now).order('starts_at',{ascending:false}).limit(1);
       if(list?.error)return;
-      const campaign=Array.isArray(list?.data)?list.data[0]:null;
+      // Keep published final standings available after the campaign ends.
+      const result=list?.data?.length?list:await client.from('campaigns').select('id,starts_at,ends_at')
+        .eq('published',true).lte('starts_at',now).order('ends_at',{ascending:false}).limit(1);
+      if(result?.error)return;
+      const campaign=result?.data?.[0]||null;
       if(!campaign){publicCampaign=null;publicRows=[];return;}
       if(publicCampaign?.id!==campaign.id)publicRows=[];
       publicCampaign=campaign;
@@ -52,7 +68,7 @@
     q('#menu-popover').open=false;
     if(route==='collection'){updating=true;try{q('#binder').click();}finally{updating=false;}}
     if(old==='collection'&&route==='rip'&&q('#recap-title').textContent==='My collection'){q('#recap').hidden=true;}
-    if(target){const el=q(target);el.focus({preventScroll:true});el.scrollIntoView({block:'center'});}
+    if(target){const el=q(target).closest('[hidden]')?q('#shop-view h1'):q(target);el.focus({preventScroll:true});el.scrollIntoView({block:'center'});}
     else if(scroll&&route!=='collection')window.scrollTo(0,0);
     scores();
   }

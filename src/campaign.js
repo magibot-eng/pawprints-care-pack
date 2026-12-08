@@ -104,7 +104,7 @@
     host.append(section);
   }
   async function share() {
-    const current=sourceRows[typeof page==='number'&&page>=0?page:0];
+    const current=window.pawCurrentStory?.()||sourceRows[0];
     if(!current){flash('Open a pack first to find a story to share.');return;}
     const url=typeof storyLink==='function'?storyLink(current):current.url;
     const payload={title:`Meet ${current.name} · Pawprints`,text:`I discovered ${current.name}’s BC SPCA care story in Pawprints. Meet the animals behind the appeals.`,url};

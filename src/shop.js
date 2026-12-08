@@ -3,13 +3,79 @@
   let inventory=[], selected=null, active=null, qty=1, noteTimer, draft=null, receipt=null, placing=false;
   const validOrder=x=>x&&/^PP-[A-F0-9]{12}$/.test(x.ref)&&Number.isInteger(x.qty)&&x.qty>=1&&x.qty<=MAX;
   const money=n=>'C$'+(n*5).toFixed(2);
-  const read=()=>JSON.parse(localStorage.getItem(key)||'null');
   const state=(next={})=>({inventory,active,draft,receipt,...next});
   const ref=()=>{let bytes=new Uint8Array(6);crypto.getRandomValues(bytes);return 'PP-'+Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()};
-  try { const saved=read()||[];if(validOrder(saved.draft)){draft=saved.draft;qty=draft.qty;}if(validOrder(saved.receipt))receipt=saved.receipt;const rows=Array.isArray(saved)?saved:saved?.inventory;if(Array.isArray(rows))inventory=rows.filter(x=>x&&typeof x.id==='string'&&typeof x.opened==='boolean');if(saved?.active&&typeof saved.active.id==='string'&&Number.isInteger(saved.active.page)&&saved.active.page>=-1&&saved.active.page<5&&inventory.some(x=>x.id===saved.active.id&&x.opened)){active={id:saved.active.id,page:saved.active.page};selected=active.id;} } catch {}
-  if(!active){
-    try{const staged=read()?.staged;if(inventory.some(x=>x.id===staged&&!x.opened))selected=staged;}catch{}
+  const catalog=new Set(stories.map(row=>String(row.id)));
+  q('#edition-count').textContent=String(catalog.size);
+  const complete=ids=>Array.isArray(ids)&&ids.length===5&&new Set(ids).size===5&&ids.every(id=>catalog.has(id));
+  function draw(){
+    const ids=(window.pawPackPool?window.pawPackPool.draw(stories):randomIds()).map(String);
+    if(!complete(ids))throw new Error('A pack needs five distinct catalog cases.');
+    return ids;
   }
+  const write=next=>localStorage.setItem(key,JSON.stringify(next));
+  // Before randomized packs, these were the five cards in reveal order.
+  // Keep a legacy reader on the same face, even when the catalog is reordered.
+  const original=['1613','1606','1601','1596','1574'];
+  function repair(item,progress){
+    if(complete(item.caseIds))return item.caseIds;
+    if(complete(progress?.caseIds))return progress.caseIds.slice();
+    const prior=Array.isArray(item.caseIds)?item.caseIds:progress?.caseIds;
+    if(!Array.isArray(prior)&&!item.opened)return draw();
+    const used=new Set();
+    const ids=Array.from({length:5},(_,i)=>{
+      const id=String(prior?.[i]);
+      if(!catalog.has(id)||used.has(id))return null;
+      used.add(id);return id;
+    });
+    const candidates=item.opened?[...new Set([...original,...catalog])]:draw();
+    const spare=candidates.filter(id=>catalog.has(id)&&!used.has(id));
+    return ids.map(id=>id??spare.shift());
+  }
+  function read(){
+    const raw=JSON.parse(localStorage.getItem(key)||'null');
+    if(!raw)return null;
+    const saved=Array.isArray(raw)?{inventory:raw}:raw;
+    const rows=Array.isArray(saved.inventory)?saved.inventory:[];
+    const seen=new Set();
+    const inventory=[];
+    let active=null, staged=saved.staged;
+    for(const item of rows){
+      if(!item||typeof item.id!=='string'||!item.id||seen.has(item.id)||typeof item.opened!=='boolean')continue;
+      seen.add(item.id);
+      const progress=item.opened&&saved.active?.id===item.id?saved.active:null;
+      const caseIds=repair(item,progress);
+      const number=Number.isSafeInteger(item.number)&&item.number>0?item.number:inventory.length+1;
+      const normalized={...item,number,caseIds};
+      inventory.push(normalized);
+      if(progress){
+        const pos=progress.page;
+        const known=complete(item.caseIds)?item.caseIds:complete(progress.caseIds)?progress.caseIds:
+          item.caseIds??progress.caseIds??original;
+        if(Number.isInteger(pos)&&pos>=-1&&pos<5&&(pos===-1||String(known[pos])===caseIds[pos])){
+          active={id:item.id,page:pos,caseIds:caseIds.slice()};
+        }else{
+          // Never award a replacement case on reload when the saved face is gone.
+          normalized.opened=false;
+          staged=item.id;
+        }
+      }
+    }
+    const next={...saved,inventory,active,staged};
+    if(JSON.stringify(raw)!==JSON.stringify(next))write(next);
+    return next;
+  }
+  try{
+    const saved=read();
+    if(saved){
+      if(validOrder(saved.draft)){draft=saved.draft;qty=draft.qty;}
+      if(validOrder(saved.receipt))receipt=saved.receipt;
+      inventory=saved.inventory;active=saved.active;
+      selected=active?.id||inventory.find(x=>x.id===saved.staged&&!x.opened)?.id||null;
+      const restored=inventory.find(x=>x.id===selected);
+      if(restored)window.pawSetPackDraw(restored.caseIds.slice(),restored.id);
+    }
+  }catch{}
   const packArt=q('#pack').innerHTML;
   q('#shop-pack-visual').innerHTML='<div class="mini-wrapper preview-wrapper">'+packArt+'</div>';
   // Use the same non-interactive faces as the rip. Never source separate preview art.
@@ -18,17 +84,21 @@
   for(const [side,index] of samples.entries()){
     const holder=document.createElement('div');
     holder.className='shop-sample '+(side?'sample-right':'sample-left');
-    holder.innerHTML=typeof card==='function'&&stories[index]?.photo?card(stories[index],index,false):cardback;
+    holder.innerHTML=stories[index]&&(!side||stories[index].photo)?card(stories[index],index,false):cardback;
     q('#shop-pack-visual').append(holder);
   }
-  q('#checkout-pack-visual').innerHTML='<div class="mini-wrapper">'+packArt+'</div>';
+  // A single presentation is reused at review, including the shared print faces.
+  const preview=q('#shop-pack-visual');
+  preview.classList.add('pack-display');
+  const reviewArt=preview.cloneNode(true);
+  reviewArt.removeAttribute('id');
+  q('#checkout-pack-visual').append(q('.field-art').cloneNode(true),reviewArt);
   // Patch only the fields this interaction owns. A stale tab must never write
   // its old inventory across a freshly confirmed order in another tab.
-  const latest=()=>{const old=read();return Array.isArray(old)?state({inventory:old}):old?state(old):state();};
-  const write=next=>localStorage.setItem(key,JSON.stringify(next));
+  const latest=()=>state(read()||{});
   function persist(patch){try{const next={...latest(),...patch};write(next);if(Array.isArray(next.inventory))inventory=next.inventory;return true}catch{return false}}
   function inform(text){q('#shop-feedback').textContent=text;clearTimeout(noteTimer);noteTimer=setTimeout(()=>q('#shop-feedback').textContent='',7000);}
-  function inProgress(){return !!active||typeof page==='number'&&page>=0&&!(typeof stories!=='undefined'&&page===stories.length-1&&q('#recap')&&!q('#recap').hidden);}
+  function inProgress(){return !!active||(page>=0&&!finished);}
   const campaignOpen=()=>!window.pawCampaign||window.pawCampaign.isOpen();
   function applyPhase(){
     const open=campaignOpen(), ended=window.pawCampaign?.getSummary().phase==='ended';
@@ -40,10 +110,10 @@
     q('#place-order').disabled=!open||placing;
     q('#shop-closed').hidden=open;
     q('#shop-practice').hidden=!ended||inProgress();
-    q('.landing-clock .eyebrow').textContent=open?'Campaign time remaining':'Campaign status';
+
     q('.shop-simulation').textContent=!ended?'Orders open when the campaign begins.':
-      'Campaign closed. Practice adds no cards or points.'+
-      (inventory.some(x=>!x.opened)?' Sealed packs in your tray still add cards without points.':'');
+      'Demo cards earn no points and aren’t saved to your collection.'+
+      (inventory.some(x=>!x.opened)?' Your sealed packs still count toward your collection.':'');
   }
   function resume(){
     window.pawRoutes.go('rip');
@@ -52,9 +122,7 @@
   q('#resume-pack').onclick=resume;
   q('#shop-practice').onclick=()=>{
     if(inProgress()){resume();return;}
-    window.pawRoutes.go('rip');
-    if(window.pawResetPack?.()===false)return;
-    q('#practice-pack').click();
+    window.pawStagePractice();
   };
   function updateQty(){q('#pack-quantity').value=String(qty);q('#purchase-total').textContent=money(qty);applyPhase();}
   function renderRail(unopened){
@@ -90,11 +158,12 @@
     const unopened=inventory.filter(x=>!x.opened);
     renderRail(unopened);
     applyPhase();
+    q('.pack-tray').hidden=!unopened.length&&!inProgress();
     q('#tray-progress').hidden=!inProgress();
     q('.tray-help').hidden=!unopened.length||inProgress();
     q('#pack-tray-count').textContent=String(unopened.length);q('#rip-shop-label').textContent=unopened.length?'Choose a sealed pack ('+unopened.length+')':'Choose a pack';
     q('#pack-tray-items').innerHTML='';
-    if(!unopened.length){q('#pack-tray-items').innerHTML='<p class="tray-empty">No sealed packs in this browser.</p>';return;}
+    if(!unopened.length){return;}
     for(const item of unopened){
       const b=document.createElement('button');b.type='button';b.className='tray-pack'+(selected===item.id?' selected':'');b.setAttribute('aria-label','Bring pack '+item.number+' forward');b.setAttribute('aria-pressed',String(selected===item.id));b.innerHTML='<span class="mini-wrapper" aria-hidden="true">'+packArt+'</span><span class="tray-pack-label">Pack '+item.number+'</span>';
       b.onclick=()=>select(item.id);q('#pack-tray-items').append(b);
@@ -104,6 +173,7 @@
     if(inProgress()){q('#tray-progress').hidden=false;q('#resume-pack').focus();q('#tray-progress').scrollIntoView({block:'nearest'});return;}
     const item=inventory.find(x=>x.id===id&&!x.opened);if(!item)return;
     if(window.pawResetPack?.()===false)return;
+    if(window.pawSetPackDraw(item.caseIds.slice(),item.id)===false)return;
     selected=id;
     // Confirmation already persisted its first pack with the order.
     if(!replace)persist({staged:id});
@@ -114,6 +184,11 @@
     window.pawRoutes?.go('rip',{replace});q('#action').focus({preventScroll:true});
   }
   q('#quantity-less').onclick=()=>{qty=Math.max(1,qty-1);updateQty();};q('#quantity-more').onclick=()=>{qty=Math.min(MAX,qty+1);updateQty();};
+  q('#pack-quantity').oninput=e=>{
+    const value=e.target.valueAsNumber;
+    if(!Number.isInteger(value)||value<1||value>MAX)return;
+    qty=value;q('#purchase-total').textContent=money(qty);applyPhase();
+  };
   q('#pack-quantity').onchange=e=>{qty=Math.max(1,Math.min(MAX,Math.floor(Number(e.target.value)||1)));updateQty();};
   function renderCheckout(message=''){
     q('#order-review').hidden=!draft;q('#checkout-empty').hidden=!!draft;
@@ -139,14 +214,14 @@
       const commit=()=>{
         if(!campaignOpen())return 'This campaign has ended. No order was placed.';
         const saved=read();
-        let current=Array.isArray(saved)?saved:Array.isArray(saved?.inventory)?saved.inventory:inventory;
+        let current=saved?.inventory||inventory;
         if(saved?.receipt?.ref===choice.ref||current.some(x=>x.id?.startsWith(choice.ref+'-'))){
           inventory=current;active=saved?.active||null;receipt=choice;draft=null;return '';
         }
-        if(saved&&!Array.isArray(saved)&&saved.draft?.ref!==choice.ref)return 'This order changed in another tab. Return to the Pack Shop to review it again.';
-        const latestActive=saved&&!Array.isArray(saved)?saved.active:active;
+        if(saved&&saved.draft?.ref!==choice.ref)return 'This order changed in another tab. Return to the Pack Shop to review it again.';
+        const latestActive=saved?saved.active:active;
         const first=current.reduce((n,x)=>Math.max(n,x.number||0),0)+1;
-        const added=Array.from({length:choice.qty},(_,i)=>({id:choice.ref+'-'+(i+1),number:first+i,opened:false}));
+        const added=Array.from({length:choice.qty},(_,i)=>({id:choice.ref+'-'+(i+1),number:first+i,opened:false,caseIds:draw()}));
         current=[...current,...added];
         localStorage.setItem(key,JSON.stringify(state({inventory:current,active:latestActive,receipt:choice,draft:null,staged:latestActive?null:added[0].id})));
         inventory=current;active=latestActive;receipt=choice;draft=null;
@@ -184,22 +259,25 @@
     consumeSelected:()=>{let saved;try{saved=latest()}catch{return false}
       const item=saved.inventory.find(x=>x.id===selected&&!x.opened);
       if(!item||saved.active){inform(saved.active?'Finish the pack already open in your tray.':'Select a pack from your tray first.');return false;}
-      const nextInventory=saved.inventory.map(x=>x.id===item.id?{...x,opened:true}:x), nextActive={id:item.id,page:-1};
+      // A second tab may have repaired an old allocation since it was staged.
+      const displayed=window.pawGetPackDraw();
+      if(!item.caseIds.every((id,i)=>id===displayed[i])&&window.pawSetPackDraw(item.caseIds.slice(),item.id)===false)return false;
+      const nextInventory=saved.inventory.map(x=>x.id===item.id?{...x,opened:true}:x), nextActive={id:item.id,page:-1,caseIds:item.caseIds.slice()};
       try{write({...saved,inventory:nextInventory,active:nextActive,staged:null})}catch{inform('This pack could not be saved.');return false}
       inventory=nextInventory;active=nextActive;render();return true;},
     selectNext:()=>{if(inProgress()){inform('Finish this pack first.');return;}const next=inventory.find(x=>!x.opened);if(next){select(next.id);return;}selected=null;window.pawResetPack?.();q('.stage').classList.add('shop-empty');inform('Your tray is empty. Add more demo packs to continue.');window.pawRoutes?.go('shop');q('#pack-quantity').focus();},
-    currentProgress:()=>active?{...active}:null,
+    currentProgress:()=>active?{...active,caseIds:active.caseIds.slice()}:null,
     recordProgress:index=>{if(active&&Number.isInteger(index)&&index>=0&&index<5){try{const saved=latest();if(saved.active?.id!==active.id)return;active={...active,page:Math.max(saved.active.page,index)};write({...saved,active});}catch{}}},
     finishPack:()=>{try{const saved=latest();if(saved.active?.id===active?.id){write({...saved,active:null});inventory=saved.inventory;}}catch{}active=null;selected=null;render();},
     remaining:()=>inventory.filter(x=>!x.opened).length,
-    showPractice:()=>{selected=null;q('.stage').classList.remove('shop-empty');q('.stage').classList.add('pack-staged');},
+    showPractice:()=>{selected=null;persist({staged:null});q('.stage').classList.remove('shop-empty');q('.stage').classList.add('pack-staged');},
   };
   window.addEventListener('storage',event=>{
     if(event.key!==key || placing)return;
     try{
-      const next=read(), rows=Array.isArray(next)?next:next?.inventory;
-      if(!Array.isArray(rows))return;
-      inventory=rows.filter(x=>x&&typeof x.id==='string'&&typeof x.opened==='boolean');
+      const next=read();
+      if(!next)return;
+      inventory=next.inventory;
       const ownRef=draft?.ref;
       if(ownRef&&next.receipt?.ref===ownRef){receipt=next.receipt;draft=null;}
       render();

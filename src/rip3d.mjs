@@ -94,7 +94,6 @@ function start(){
       g.fillStyle=x%4===0?'#d1ffe147':x%4===1?'#001d1f9c':'#0e332033';g.fillRect(edge+x,0,1,h);
     }
     g.strokeStyle='#e1af607c';g.lineWidth=2;rrect(g,27,31,w-54,h-113,11);g.stroke();
-    g.strokeStyle='#e1af6030';g.lineWidth=1;rrect(g,37,41,w-74,h-133,8);g.stroke();
     if(isBack){
       paw(g,w*.5,h*.43,3.1,hue);line(g,'PAWPRINTS',w*.5,h*.62,36,paper,'Georgia');line(g,'FIVE TRUE ANIMAL STORIES',w*.5,h*.705,14,'#e6cda7');
       for(let i=0;i<25;i++){g.fillStyle=i%3?'#c6a76c':'#66543e';g.fillRect(w*.37+i*5,h*.79,1+(i%3),38);}
@@ -130,8 +129,9 @@ function start(){
   // The exact same print is used by the DOM, collection, inspector and WebGL.
   // If any print fails to decode, keep the accessible DOM renderer in charge.
   const storyData=JSON.parse(document.querySelector('#story-data').textContent).rows;
-  let pending=storyData.length+1;
+  let pending=0;
   function printTexture(url){
+    pending++;
     const t=panelTexture(()=>{},1000,1400);
     const image=loadImage(url,im=>{
       t.g.drawImage(im,0,0,t.w,t.h);
@@ -141,7 +141,7 @@ function start(){
     return t.tex;
   }
   const backArt=printTexture(window.pawBack);
-  const fronts=storyData.map((s,i)=>printTexture(window.pawPrint(s,i)));
+  const byId=new Map(storyData.map((s,i)=>[String(s.id),{s,i}]));
   function rounded(w,h,r,jag=false){
     const s=new T.Shape(),x=w*.5,y=h*.5;s.moveTo(-x+r,-y);s.lineTo(x-r,-y);s.quadraticCurveTo(x,-y,x,-y+r);s.lineTo(x,y-r);s.quadraticCurveTo(x,y,x-r,y);
     if(jag){
@@ -216,18 +216,31 @@ function start(){
   const edgeMat=lit(null,{color:0xe6d2b2,metalness:.27,roughness:.50,clippingPlanes:[plateClip]});
 
   const printed=map=>new T.MeshBasicMaterial({map,color:0xffffff,toneMapped:false,clippingPlanes:[plateClip]});
-  const cardBackMat=printed(backArt),frontMaterials=fronts.map(printed);
+  const cardBackMat=printed(backArt),frontMaterials=new Map();
+  // The binder can contain a large set. Keep only this pack's five GPU
+  // textures resident, keyed by appeal ID rather than reveal position.
+  function syncPrints(){
+    const ids=new Set(window.pawGetPackDraw?.()||[]);
+    for(const [id,material] of frontMaterials){
+      if(ids.has(id))continue;
+      material.map.dispose();material.dispose();frontMaterials.delete(id);
+    }
+    for(const id of ids){
+      if(frontMaterials.has(id)||!byId.has(id))continue;
+      const {s,i}=byId.get(id);
+      frontMaterials.set(id,printed(printTexture(window.pawPrint(s,i))));
+    }
+  }
+  window.addEventListener('paw:draw',syncPrints);
+  syncPrints();
   const foilMask=panelTexture((g,w,h)=>{
     g.fillStyle='black';g.fillRect(0,0,w,h);
-    g.strokeStyle='white';g.lineWidth=14;rrect(g,12,12,w-24,h-24,13);g.stroke();
-    g.lineWidth=3;rrect(g,29,29,w-58,h-58,12);g.stroke();
-    // Keep the centre, faces and all text clear.
-    const glow=g.createLinearGradient(0,0,w,0);
-    for(const [at,c] of [[0,'#777'],[.22,'#000'],[.78,'#000'],[1,'#777']])glow.addColorStop(at,c);
-    g.fillStyle=glow;g.fillRect(28,80,w-56,h*.64);
+    // Only the pressed rim and the narrow rule catch the moving light.
+    g.strokeStyle='white';g.lineWidth=4;rrect(g,2,2,w-4,h-4,16);g.stroke();
+    g.fillStyle='white';g.fillRect(10,470,480,3);
   },500,700).tex;foilMask.colorSpace=T.NoColorSpace;
   const foilGlint=lit(null,{color:0xeedccd,roughness:.25,metalness:.79,clearcoat:.92,
-    iridescence:.94,iridescenceIOR:1.38,iridescenceThicknessRange:[110,355],envMapIntensity:1.25,
+    iridescence:.12,iridescenceIOR:1.38,iridescenceThicknessRange:[110,355],envMapIntensity:1.25,
     alphaMap:foilMask,transparent:true,opacity:.46,depthWrite:false,clippingPlanes:[plateClip]});
   function makeCard(){
     const base=new T.Group(),front=new T.Mesh(cardGeo,cardBackMat),foil=new T.Mesh(cardGeo,foilGlint),back=new T.Mesh(cardGeo,cardBackMat),middle=new T.Mesh(cardCore,[noCap,edgeMat]);
@@ -307,6 +320,7 @@ function start(){
   }
   function disable(e){
     e?.preventDefault?.();if(stopped)return;stopped=true;cancelAnimationFrame(raf);ro.disconnect();mutation.disconnect();io?.disconnect();
+    window.removeEventListener('paw:draw',syncPrints);
     delete stage.dataset.rip3d;if(window.pawRip3d===hitAPI)delete window.pawRip3d;seamSensor.remove();seamCue.remove();canvas.remove();
   }
   canvas.addEventListener('webglcontextlost',disable);
@@ -500,17 +514,17 @@ function start(){
         const depth=-12-clearance;
         for(let i=0;i<stack.length;i++){
           const s=stack[i].base;
-          s.visible=i<storyData.length-index-1&&!emerging;
+          s.visible=i<frontMaterials.size-index-1&&!emerging;
           stack[i].front.material=cardBackMat;
           s.scale.set(sx,sy,1);s.position.set(rect.x+3.2*(i+1),rect.y-2*(i+1),depth-8-6*i);
           s.rotation.set(tiltX,tiltY,-.012*(i+1));
         }
-        next.base.visible=!emerging&&(lastPull>1||dragging||commit)&&index<storyData.length-1;
-        next.front.material=frontMaterials[index+1]||cardBackMat;
-        next.foil.visible=storyData[index+1]?.tone==='rose';
+        next.base.visible=!emerging&&(lastPull>1||dragging||commit)&&!!deck.dataset.nextCase;
+        next.front.material=frontMaterials.get(deck.dataset.nextCase)||cardBackMat;
+        next.foil.visible=byId.get(deck.dataset.nextCase)?.s.tone==='rose';
         next.base.scale.set(sx,sy,1);next.base.position.set(rect.x,rect.y,depth);
         next.base.rotation.set(tiltX,tiltY,0);
-        current.front.material=frontMaterials[index];current.foil.visible=storyData[index]?.tone==='rose';
+        current.front.material=frontMaterials.get(active.dataset.case)||cardBackMat;current.foil.visible=byId.get(active.dataset.case)?.s.tone==='rose';
         // The back stays between the two skins, aligned with the pocket until
         // the entire mouth has cleared its bottom. Only then can the card turn.
         const lift=emerging?smooth(age/390):1;
@@ -531,7 +545,7 @@ function start(){
         }
         pocket.color.setHex(glint>.05?0xffd483:0xfff4d2);
         pocket.intensity=32000+glint*125000;
-        foilGlint.opacity=.42+.18*Math.abs(pointerX);
+        foilGlint.opacity=.26+.12*Math.abs(pointerX);
       }else{
         pocket.color.setHex(0xfff4d2);pocket.intensity=32000+85000*peelProgress;
       }

@@ -1,7 +1,11 @@
 import {mkdirSync,readFileSync,writeFileSync,rmSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 const photoMode=process.argv.includes('--private-photos'), out=resolve(photoMode?'private-review':'dist');
-const data=JSON.parse(readFileSync('data/appeals.json','utf8'));
+// A published series keeps its case IDs and print order when the daily feed refreshes.
+const edition='data/care-pack-edition.json';
+const data=JSON.parse(readFileSync(existsSync(edition)?edition:'data/appeals.json','utf8'));
+const ids=data.rows.map(row=>String(row.id));
+if(ids.length<5||new Set(ids).size!==ids.length)throw new Error('The edition needs at least five distinct case IDs.');
 data.photoMode=photoMode;
 const notes = {
  '1613':'Figaro needed treatment for burns after an accident. The appeal describes his care and recovery.',
