@@ -25,7 +25,6 @@ function openStory(s,i){
   const preview=i>=0?'<div class="inspect-print"><div class="inspect-turn">'+card(s,i,false)+cardback+'</div><button type="button" id="inspect-flip" aria-pressed="false">Flip card</button></div>':'<div class="archive-mark" aria-hidden="true">✦</div>';
   $('#detail').innerHTML=preview+'<div><p class="eyebrow">'+(i<0?'FROM AN EARLIER PACK':s.isExcerpt?'FROM THE ORIGINAL APPEAL':'THE ORIGINAL APPEAL')+'</p><h3 id="pet-name">'+esc(s.name)+'</h3><p>'+esc(s.story)+'</p><a class="primary" href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">Read original appeal</a> <button type="button" id="share-detail">Share this story</button><input id="share-fallback" hidden readonly aria-label="Story link"></div>';
   $('#share-detail').onclick=async()=>{const url=storyLink(s);try{if(typeof navigator.share==='function'){try{await navigator.share({title:s.name,url});return;}catch(e){if(e?.name==='AbortError')return;}}await navigator.clipboard.writeText(url);$('#share-detail').textContent='Story link copied';}catch{const field=$('#share-fallback');field.hidden=false;field.value=url;field.focus();field.select()}};
-  if(i>=0&&s.photo)$('#pet-name').insertAdjacentHTML('afterend','<small class="photo-credit">BC SPCA appeal photo · Private preview</small>');
   const turn=dialog.querySelector('.inspect-turn'),flip=$('#inspect-flip');
   if(turn){
     flip.onclick=()=>{
