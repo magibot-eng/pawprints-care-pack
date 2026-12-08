@@ -36,9 +36,18 @@ auth.trustedOrigins=[origin.origin];
 project.backend={auth};
 writeFileSync(join(out,'amplify.preview.jsonc'),JSON.stringify(project,null,2)+'\n',{flag:'wx'});
 mkdirSync(join(out,'migrations'));
-const sql=readFileSync(join(out,'backend/campaign-schema.sql'));
-const migration='20261208213000_pawprints_campaign_accounts.sql';
-writeFileSync(join(out,'migrations',migration),sql,{flag:'wx'});
-const sha=createHash('sha256').update(sql).digest('hex');
-writeFileSync(join(out,'preview-stage.json'),JSON.stringify({commit,sha,migration,app:project.name,environment:'preview',origin:origin.origin},null,2)+'\n',{flag:'wx'});
-console.log(JSON.stringify({out,commit,sha,migration,app:project.name,environment:'preview',origin:origin.origin},null,2));
+// Never rename, reorder, or alter the bytes of an existing migration.
+const expected=[
+  ['backend/campaign-schema.sql','20261208213000_pawprints_campaign_accounts.sql','859d8ff3451e1c8db41ab84893b8150b1044f1cffab3910c181ea15f754d1512'],
+  ['backend/pack-editions-v2.sql','20261209000000_pawprints_pack_editions_v2.sql','16cedd9c5099c748617d56beb3e45019254711ba1920ab28429d837b84c0b617'],
+];
+const migrations=expected.map(([source,migration,wanted])=>{
+  const sql=readFileSync(join(out,source));
+  const sha=createHash('sha256').update(sql).digest('hex');
+  if(sha!==wanted)fail('Migration bytes differ from the reviewed identity: '+migration);
+  writeFileSync(join(out,'migrations',migration),sql,{flag:'wx'});
+  return {migration,sha};
+});
+const manifest={commit,...migrations[0],migrations,app:project.name,environment:'preview',origin:origin.origin};
+writeFileSync(join(out,'preview-stage.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
+console.log(JSON.stringify({out,...manifest},null,2));
