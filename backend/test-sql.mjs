@@ -18,6 +18,12 @@ for(const [id,name,lo,hi] of [[A,'Current','-1 day','9 days'],[D,'Closed','-12 d
     select $1,i::text,'https://medical.spca.bc.ca/animal/'||i||'/',now(),'Pet '||i from generate_series(1,5)i`,[id]);
   await db.query('update public.campaigns set published=true where id=$1',[id]);
 }
+const G='00000000-0000-0000-0000-000000000004';
+await db.query("insert into public.campaigns(id,title,source_origin,starts_at,ends_at) values($1,'Other charity','https://charity.example.org',now()+interval '22 days',now()+interval '32 days')",[G]);
+await assert.rejects(db.query("insert into public.campaign_cards(campaign_id,source_case_id,source_url,source_checked_at,pet_name) values($1,'123','https://medical.spca.bc.ca/animal/123/',now(),'Wrong origin')",[G]),/approved origin/);
+await db.query(`insert into public.campaign_cards(campaign_id,source_case_id,source_url,source_checked_at,pet_name,approved_story)
+  values($1,'4a001dd9a9202e','https://charity.example.org/help/one?lang=en',now(),'Other case','Editor-approved story')`,[G]);
+await assert.rejects(db.query("update public.campaigns set published=true where id=$1",[G]),/exactly five/);
 await assert.rejects(db.query('update public.campaigns set title=$2 where id=$1',[A,'Edited']),/immutable/);
 await assert.rejects(db.query('delete from public.campaign_cards where campaign_id=$1',[A]),/immutable/);
 const set=async(user)=>{
@@ -68,4 +74,4 @@ await consent(false);
 await set(null);
 assert.deepEqual(await rows('select pseudonym from public.campaign_standings'),[]);
 await db.close();
-console.log('PASS real PostgreSQL SQL: published freeze, signed-out denials, active/open windows, one pack and 50 points under retries, owner isolation, explicit opt-in and opt-out.');
+console.log('PASS real PostgreSQL SQL: published freeze, signed-out denials, active/open windows, one pack and 50 points under retries, owner isolation, explicit opt-in/opt-out, approved generic source and wrong-origin refusal.');

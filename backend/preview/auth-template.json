@@ -1,0 +1,6 @@
+{
+  "appName": "Pawprints",
+  "emailAndPassword": { "enabled": true },
+  "plugins": { "emailOtp": { "enabled": true } },
+  "trustedOrigins": []
+}

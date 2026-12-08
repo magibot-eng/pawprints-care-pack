@@ -22,6 +22,8 @@ create policy profiles_update_own on public.profiles for update to authenticated
 create table public.campaigns (
   id uuid primary key default gen_random_uuid(),
   title text not null,
+  source_origin text not null default 'https://medical.spca.bc.ca'
+    check (source_origin ~ '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z][a-z0-9-]*[a-z0-9]$'),
   starts_at timestamptz not null,
   ends_at timestamptz not null,
   published boolean not null default false,
@@ -41,9 +43,11 @@ create table public.campaign_cards (
   campaign_id uuid not null references public.campaigns(id),
   card_id uuid not null default gen_random_uuid(),
   source_case_id text not null,
-  source_url text not null check (source_url ~ '^https://medical[.]spca[.]bc[.]ca/animal/[0-9]+/$'),
+  source_url text not null check (source_url ~ '^https://[^/]+/[^[:space:]#]+$'
+    and length(source_url) <= 2048 and strpos(source_url, chr(92)) = 0),
   source_checked_at timestamptz not null,
   pet_name text not null,
+  approved_story text check (length(approved_story) between 1 and 900),
   finish text not null default 'standard' check (finish in ('standard','foil','gold')),
   primary key (campaign_id, card_id),
   unique (campaign_id, source_case_id, finish)
@@ -181,6 +185,10 @@ begin
   if new.published and (select count(*) from public.campaign_cards where campaign_id = new.id) <> 5 then
     raise exception 'Publish requires exactly five pinned cards';
   end if;
+  if new.published and exists (select 1 from public.campaign_cards where campaign_id = new.id
+      and 'https://' || split_part(source_url,'/',3) <> new.source_origin) then
+    raise exception 'Published card sources must match the campaign approved origin';
+  end if;
   return new;
 end $$;
 create trigger freeze_campaign before insert or update or delete on public.campaigns
@@ -197,6 +205,10 @@ begin
   end if;
   if tg_op <> 'DELETE' then
     perform 1 from public.campaigns where id = new.campaign_id for update;
+    if not exists (select 1 from public.campaigns where id = new.campaign_id
+                   and source_origin = 'https://' || split_part(new.source_url,'/',3)) then
+      raise exception 'Card source must match the campaign approved origin';
+    end if;
     if exists (select 1 from public.campaigns where id = new.campaign_id and published) then
       raise exception 'Published cards are immutable';
     end if;
@@ -311,7 +323,7 @@ begin
   end if;
   select coalesce(sum(points),0)::integer into awarded from public.point_events where opening_id = opened;
   select jsonb_agg(jsonb_build_object('id', c.card_id,'source_case_id',c.source_case_id,
-      'pet_name',c.pet_name,'source_url',c.source_url,'finish',c.finish,'position',o.position)
+      'pet_name',c.pet_name,'approved_story',c.approved_story,'source_url',c.source_url,'finish',c.finish,'position',o.position)
       order by o.position) into payload
   from public.opening_cards o join public.campaign_cards c
     on c.campaign_id = o.campaign_id and c.card_id = o.card_id
