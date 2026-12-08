@@ -42,18 +42,16 @@
     const feedback=`<p class="paw-account-feedback" data-tone="${safe(tone)}" role="status">${safe(note)}</p>`;
     const live=client&&ready;
     const heading=`<div class="paw-account-header">${intro}<span class="paw-account-state">${!client?'BROWSER DEMO':!ready?'CONNECTING':currentUser()?'SIGNED IN':'SIGN IN ANYTIME'}</span></div>`;
-    if(!client){
-      host.innerHTML=heading+'<p>Online accounts aren’t connected in this build. You can still open demo packs, save a collection in this browser, and share individual stories. No sign-in or payment needed.</p>'+feedback;
-      return;
-    }
-    if(!ready){host.innerHTML=heading+'<p>Checking your account session. The demo works while this loads.</p>'+feedback;return;}
+    host.hidden=!client;
+    if(!client){host.innerHTML='';return;}
+    if(!ready){host.innerHTML=heading+'<p>Checking your account…</p>'+feedback;return;}
     if(!currentUser()){
       const account=mode==='otp'
         ? `<form id="paw-verify" class="paw-account-form"><label for="paw-otp">Email code</label><input id="paw-otp" name="otp" required type="text" inputmode="numeric" maxlength="10" pattern="[0-9]{4,10}" autocomplete="one-time-code"><button type="submit" class="primary" ${busy?'disabled':''}>Verify code</button><button type="button" id="paw-change-email" ${busy?'disabled':''}>Use another email</button><button type="button" id="paw-resend" ${busy?'disabled':''}>New code</button></form>`
         : `<form id="paw-send" class="paw-account-form"><label for="paw-email">Email address</label><input id="paw-email" name="email" type="email" maxlength="254" required autocomplete="email" value="${safe(email)}"><button type="submit" class="primary" ${busy?'disabled':''}>Email me a sign-in code</button></form>`;
-      host.innerHTML=heading+'<p>Sign in to keep a collection across devices. The demo above stays free without an account.</p>'+account+feedback;
+      host.innerHTML=heading+'<p>Sign in to keep your collection across devices.</p>'+account+feedback;
       if(mode==='otp'){
-        q('#paw-verify').onsubmit=e=>{e.preventDefault();const otp=q('#paw-otp').value.trim();run(async()=>{read(await client.auth.signIn.emailOtp({email,otp}));await loadSession();email='';mode='email';say('Signed in. Your account collection is separate from the local demo.');},'Could not confirm the code. Try again.');};
+        q('#paw-verify').onsubmit=e=>{e.preventDefault();const otp=q('#paw-otp').value.trim();run(async()=>{read(await client.auth.signIn.emailOtp({email,otp}));await loadSession();email='';mode='email';say('Signed in.');},'Could not confirm the code. Try again.');};
         q('#paw-change-email').onclick=()=>{email='';mode='email';say('');render();focus('paw-email');};
         q('#paw-resend').onclick=sendCode;
       }else q('#paw-send').onsubmit=e=>{e.preventDefault();email=q('#paw-email').value.trim();sendCode();};
@@ -69,7 +67,7 @@
     const cardReveal=hasReveal?`<article class="paw-account-reveal"><p class="eyebrow">CARD ${revealIndex+1} / ${lastOpening.cards.length}</p><ul>${linkCard(card)}</ul><button type="button" id="paw-cloud-next" class="primary">${revealIndex<lastOpening.cards.length-1?'Reveal next story':'Finish and see collection'}</button></article>`:'';
     const campaignText=campaign? `${safe(campaign.title)} · ${active?'Closes':'Closed'} ${safe(dateLabel(campaign.ends_at))} Pacific time`:'No published account campaign yet.';
     const board=standings.length?`<ol class="paw-account-standings">${standings.map((row,i)=>`<li><span class="paw-rank">${i+1}</span><span>${safe(row.pseudonym)}</span><strong>${safe(row.score)} pts</strong></li>`).join('')}</ol>`:'<p>No opted-in scores to show yet.</p>';
-    const binder=collection.length?`<ul class="paw-account-cards">${collection.map(linkCard).join('')}</ul>`:'<p>No account cards yet. Your demo cards remain in this browser and don’t count toward verified scores.</p>';
+    const binder=collection.length?`<ul class="paw-account-cards">${collection.map(linkCard).join('')}</ul>`:'<p>No saved cards yet.</p>';
     const checked=profile?.leaderboard_opt_in===true;
     host.innerHTML=heading+`<div class="paw-account-actions"><button type="button" id="paw-signout" ${busy?'disabled':''}>Sign out</button><button type="button" id="paw-refresh" ${busy?'disabled':''}>Refresh account</button></div>`+feedback+
       (loadError?'<p>Account data could not load. Refresh to try again, or continue with the browser demo above.</p>':`
@@ -78,7 +76,7 @@
           <form id="paw-profile" class="paw-account-form"><label for="paw-name">Display name</label><input id="paw-name" name="name" maxlength="32" required value="${safe(profile?.display_name||'Animal friend')}" autocomplete="nickname"><button type="submit" ${busy?'disabled':''}>Save display name</button></form>
           <form id="paw-consent"><label class="paw-account-checkbox"><input type="checkbox" name="consent" ${checked?'checked':''} ${busy?'disabled':''}> List my display name and verified score on the public leaderboard.</label><small>Your account email never appears there. Leave unchecked to stay off the leaderboard.</small><button type="submit" ${busy?'disabled':''}>Save visibility</button></form>
         </section>
-        <section class="paw-account-panel"><p class="eyebrow">CAMPAIGN</p><h3>${ownPoints} verified points</h3><p>${campaignText}</p><p>One saved pack per account per campaign. No payment or donations are processed here.</p>${packAction}${cardReveal}</section>
+        <section class="paw-account-panel"><p class="eyebrow">CAMPAIGN</p><h3>${ownPoints} verified points</h3><p>${campaignText}</p><p>One saved pack per campaign.</p>${packAction}${cardReveal}</section>
         <section class="paw-account-panel"><p class="eyebrow">ACCOUNT COLLECTION</p><h3>Your saved cards</h3>${binder}</section>
         <section class="paw-account-panel"><p class="eyebrow">LEADERBOARD</p><h3>Campaign standings</h3>${board}</section>
       </div>`);

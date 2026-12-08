@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const host={innerHTML:'',querySelector(){return null}};
 const context={window:{__PAW_ACCOUNT_TEST__:true},document:{querySelector:()=>host},Date};
 vm.runInNewContext(readFileSync(new URL('../src/account.js',import.meta.url),'utf8'),context);
-assert.match(host.innerHTML,/Online accounts aren’t connected/);
+assert.equal(host.hidden,true);assert.equal(host.innerHTML,'');
 assert.doesNotMatch(host.innerHTML,/id="paw-email"/);
 const {validatedOpening,pointsFrom}=context.window.pawAccount.test;
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');

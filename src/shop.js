@@ -8,7 +8,7 @@
   function inform(text){q('#shop-feedback').textContent=text;clearTimeout(noteTimer);noteTimer=setTimeout(()=>q('#shop-feedback').textContent='',7000);}
   function inProgress(){return !!active||typeof page==='number'&&page>=0&&!(typeof stories!=='undefined'&&page===stories.length-1&&q('#recap')&&!q('#recap').hidden);}
   const campaignOpen=()=>!window.pawCampaign||window.pawCampaign.isOpen();
-  function applyPhase(){const open=campaignOpen();q('#purchase-packs button[type=submit]').disabled=!open;q('#purchase-packs button[type=submit]').textContent=open?'Purchase demo packs':'Campaign closed';q('#quantity-less').disabled=!open||qty<=1;q('#quantity-more').disabled=!open||qty>=MAX;q('#pack-quantity').disabled=!open;q('.shop-simulation').textContent=open?'Demo checkout · C$5 per pack · No payment is collected':'Campaign ended · Your collection and unopened packs are kept · Practice opening is available';}
+  function applyPhase(){const open=campaignOpen();q('#purchase-packs button[type=submit]').disabled=!open;q('#purchase-packs button[type=submit]').textContent=open?'Purchase demo packs':'Campaign closed';q('#quantity-less').disabled=!open||qty<=1;q('#quantity-more').disabled=!open||qty>=MAX;q('#pack-quantity').disabled=!open;q('.shop-simulation').textContent=open?'Demo checkout · C$5 per pack · No charge':'The campaign has ended. You can still open packs from your tray.';}
   function updateQty(){q('#pack-quantity').value=String(qty);q('#purchase-total').textContent='C$'+(qty*5).toFixed(2);q('#quantity-less').disabled=qty<=1;q('#quantity-more').disabled=qty>=MAX;applyPhase();}
   function render(){
     const unopened=inventory.filter(x=>!x.opened);
@@ -29,7 +29,7 @@
   }
   q('#quantity-less').onclick=()=>{qty=Math.max(1,qty-1);updateQty();};q('#quantity-more').onclick=()=>{qty=Math.min(MAX,qty+1);updateQty();};
   q('#pack-quantity').onchange=e=>{qty=Math.max(1,Math.min(MAX,Math.floor(Number(e.target.value)||1)));updateQty();};
-  q('#purchase-packs').onsubmit=e=>{e.preventDefault();if(!campaignOpen()){applyPhase();inform('This campaign has ended. No packs were added.');return;}const nextNumber=inventory.reduce((a,x)=>Math.max(a,x.number||0),0)+1;for(let i=0;i<qty;i++)inventory.push({id:'demo-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),number:nextNumber+i,opened:false});save();render();inform(qty+' demo '+(qty===1?'pack added':'packs added')+' to your tray. Select one to bring it forward. No payment was taken.');q('#pack-tray-items button')?.focus({preventScroll:true});};
+  q('#purchase-packs').onsubmit=e=>{e.preventDefault();if(!campaignOpen()){applyPhase();inform('This campaign has ended. No packs were added.');return;}const nextNumber=inventory.reduce((a,x)=>Math.max(a,x.number||0),0)+1;for(let i=0;i<qty;i++)inventory.push({id:'demo-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),number:nextNumber+i,opened:false});save();render();inform(qty+(qty===1?' pack added':' packs added')+' to Your Tray. Pick one to open.');const tray=q('#pack-tray-items');const firstNew=tray.querySelectorAll('button')[inventory.filter(x=>!x.opened).length-qty];firstNew?.focus({preventScroll:true});tray.closest('aside')?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});};
   q('.stage').classList.toggle('shop-empty',!active);
   window.pawShop={
     canOpen:()=>!!inventory.find(x=>x.id===selected&&!x.opened),
