@@ -9,6 +9,15 @@
   try { const saved=read()||[];if(validOrder(saved.draft)){draft=saved.draft;qty=draft.qty;}if(validOrder(saved.receipt))receipt=saved.receipt;const rows=Array.isArray(saved)?saved:saved?.inventory;if(Array.isArray(rows))inventory=rows.filter(x=>x&&typeof x.id==='string'&&typeof x.opened==='boolean');if(saved?.active&&typeof saved.active.id==='string'&&Number.isInteger(saved.active.page)&&saved.active.page>=-1&&saved.active.page<5&&inventory.some(x=>x.id===saved.active.id&&x.opened)){active={id:saved.active.id,page:saved.active.page};selected=active.id;} } catch {}
   const packArt=q('#pack').innerHTML;
   q('#shop-pack-visual').innerHTML='<div class="mini-wrapper preview-wrapper">'+packArt+'</div>';
+  // Use the same non-interactive faces as the rip. Never source separate preview art.
+  const otherSpecies=stories.findIndex(story=>story.species!==stories[0]?.species);
+  const samples=[0,otherSpecies>0?otherSpecies:stories.length-1];
+  for(const [side,index] of samples.entries()){
+    const holder=document.createElement('div');
+    holder.className='shop-sample '+(side?'sample-right':'sample-left');
+    holder.innerHTML=typeof card==='function'&&stories[index]?card(stories[index],index,false):cardback;
+    q('#shop-pack-visual').append(holder);
+  }
   q('#checkout-pack-visual').innerHTML='<div class="mini-wrapper">'+packArt+'</div>';
   // Patch only the fields this interaction owns. A stale tab must never write
   // its old inventory across a freshly confirmed order in another tab.
@@ -18,23 +27,51 @@
   function inform(text){q('#shop-feedback').textContent=text;clearTimeout(noteTimer);noteTimer=setTimeout(()=>q('#shop-feedback').textContent='',7000);}
   function inProgress(){return !!active||typeof page==='number'&&page>=0&&!(typeof stories!=='undefined'&&page===stories.length-1&&q('#recap')&&!q('#recap').hidden);}
   const campaignOpen=()=>!window.pawCampaign||window.pawCampaign.isOpen();
-  function applyPhase(){const open=campaignOpen();q('#purchase-packs button[type=submit]').disabled=!open;q('#purchase-packs button[type=submit]').textContent=open?'Review order':'Campaign closed';q('#quantity-less').disabled=!open||qty<=1;q('#quantity-more').disabled=!open||qty>=MAX;q('#pack-quantity').disabled=!open;q('#place-order').disabled=!open||placing;q('.shop-simulation').textContent=open?'C$5 per pack':'The campaign has ended. You can still open packs from your tray.';}
-  function updateQty(){q('#pack-quantity').value=String(qty);q('#purchase-total').textContent='C$'+(qty*5).toFixed(2);q('#quantity-less').disabled=qty<=1;q('#quantity-more').disabled=qty>=MAX;applyPhase();}
+  function applyPhase(){
+    const open=campaignOpen(), ended=window.pawCampaign?.getSummary().phase==='ended';
+    q('#purchase-packs').hidden=!open;
+    q('#purchase-packs button[type=submit]').disabled=!open;
+    q('#quantity-less').disabled=!open||qty<=1;
+    q('#quantity-more').disabled=!open||qty>=MAX;
+    q('#pack-quantity').disabled=!open;
+    q('#place-order').disabled=!open||placing;
+    q('#shop-closed').hidden=open;
+    q('#shop-practice').hidden=!ended||inProgress();
+    q('.landing-clock .eyebrow').textContent=open?'Campaign time remaining':'Campaign status';
+    q('.shop-simulation').textContent=!ended?'Orders open when the campaign begins.':
+      'Campaign closed. Practice adds no cards or points.'+
+      (inventory.some(x=>!x.opened)?' Sealed packs in your tray still add cards without points.':'');
+  }
+  function resume(){
+    window.pawRoutes.go('rip');
+    q('#action').focus({preventScroll:true});
+  }
+  q('#resume-pack').onclick=resume;
+  q('#shop-practice').onclick=()=>{
+    if(inProgress()){resume();return;}
+    window.pawRoutes.go('rip');
+    if(window.pawResetPack?.()===false)return;
+    q('#practice-pack').click();
+  };
+  function updateQty(){q('#pack-quantity').value=String(qty);q('#purchase-total').textContent=money(qty);applyPhase();}
   function render(){
     const unopened=inventory.filter(x=>!x.opened);
+    applyPhase();
+    q('#tray-progress').hidden=!inProgress();
+    q('.tray-help').hidden=!unopened.length||inProgress();
     q('#pack-tray-count').textContent=String(unopened.length);q('#rip-shop-label').textContent=unopened.length?'Choose a sealed pack ('+unopened.length+')':'Choose a pack';
     q('#pack-tray-items').innerHTML='';
-    if(!unopened.length){q('#pack-tray-items').innerHTML='<p class="tray-empty">Your packs will appear here.<br>Choose a quantity to get started.</p>';return;}
+    if(!unopened.length){q('#pack-tray-items').innerHTML='<p class="tray-empty">No sealed packs in this browser.</p>';return;}
     for(const item of unopened){
       const b=document.createElement('button');b.type='button';b.className='tray-pack'+(selected===item.id?' selected':'');b.setAttribute('aria-label','Bring pack '+item.number+' forward');b.setAttribute('aria-pressed',String(selected===item.id));b.innerHTML='<span class="mini-wrapper" aria-hidden="true">'+packArt+'</span><span class="tray-pack-label">Pack '+item.number+'</span>';
       b.onclick=()=>select(item.id);q('#pack-tray-items').append(b);
     }
   }
   function select(id){
-    if(inProgress()){inform('Finish revealing the current pack before choosing another.');window.pawRoutes?.go('rip');return;}
+    if(inProgress()){q('#tray-progress').hidden=false;q('#resume-pack').focus();q('#tray-progress').scrollIntoView({block:'nearest'});return;}
     const item=inventory.find(x=>x.id===id&&!x.opened);if(!item)return;
     window.pawResetPack?.();selected=id;q('.stage').classList.remove('shop-empty');q('.stage').classList.add('pack-staged');render();
-    window.pawRefreshPack?.();if(campaignOpen()){q('#action').disabled=false;q('#action').textContent='Open this pack';q('#hint').textContent='Pack '+item.number+' · Drag the top seam to open.';}inform('Pack '+item.number+' is ready to open.');
+    window.pawRefreshPack?.();
     window.pawRoutes?.go('rip');q('#action').focus({preventScroll:true});
   }
   q('#quantity-less').onclick=()=>{qty=Math.max(1,qty-1);updateQty();};q('#quantity-more').onclick=()=>{qty=Math.min(MAX,qty+1);updateQty();};
@@ -43,7 +80,7 @@
     q('#order-review').hidden=!draft;q('#order-receipt').hidden=!!draft||!receipt;q('#checkout-empty').hidden=!!draft||!!receipt;
     if(draft){
       q('#checkout-qty').textContent=draft.qty+' '+(draft.qty===1?'pack':'packs');
-      q('#checkout-subtotal').textContent=q('#checkout-total').textContent=money(draft.qty);
+      q('#checkout-total').textContent=money(draft.qty);
       q('#checkout-feedback').textContent=message||(!campaignOpen()?'This campaign has ended.':'');
     } else if(receipt){
       q('#order-reference').textContent=receipt.ref;q('#order-qty').textContent=receipt.qty+(receipt.qty===1?' pack':' packs');q('#order-total').textContent=money(receipt.qty);
@@ -53,7 +90,7 @@
   q('#purchase-packs').onsubmit=e=>{
     e.preventDefault();if(!campaignOpen()){applyPhase();inform('This campaign has ended.');return;}
     qty=Math.max(1,Math.min(MAX,Math.floor(Number(q('#pack-quantity').value)||1)));updateQty();
-    draft={ref:ref(),qty};if(!persist({draft})){draft=null;inform('Your browser couldn’t save this order.');return;}window.pawRoutes?.go('checkout');renderCheckout();
+    draft={ref:ref(),qty};if(!persist({draft})){draft=null;inform('Your browser couldn’t save this order.');return;}window.pawRoutes?.go('checkout');
   };
   q('#checkout-cancel').onclick=()=>{if(placing)return;const ref=draft?.ref;draft=null;try{const saved=latest();if(saved.draft?.ref===ref)write({...saved,draft:null})}catch{}renderCheckout();window.pawRoutes?.go('shop');};
   q('#place-order').onclick=async()=>{
@@ -81,9 +118,16 @@
       note=navigator.locks?.request?await navigator.locks.request(key,commit):commit();
       render();
     }catch{note='Your browser couldn’t save the order. No packs were added.';}
-    finally{placing=false;renderCheckout(note);if(!note)q('#order-tray-link').focus({preventScroll:true});}
+    finally{placing=false;renderCheckout(note);if(!note){window.scrollTo(0,0);q('#order-tray-link').focus({preventScroll:true});}}
   };
   q('.stage').classList.toggle('shop-empty',!active);
+  // Campaign startup runs before inventory restoration. A held rip must keep
+  // its reveal control even when the signed-out landing offers practice.
+  if(active){
+    q('.stage').classList.remove('practice-offer');
+    q('#practice-pack').hidden=true;
+    q('#action').hidden=false;
+  }
   window.pawShop={
     renderCheckout, renderTray:render,
     canOpen:()=>!!inventory.find(x=>x.id===selected&&!x.opened),

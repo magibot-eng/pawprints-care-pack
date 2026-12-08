@@ -1,23 +1,148 @@
+/* The opening table fills the viewport. The lower light pool and receding
+   ruled surface sit behind both rendering paths. */
+body[data-screen=rip] #rip-view .stage {
+  --pouch:min(73vw, 42svh, 420px);
+  --print:min(72vw, 41svh, 408px);
+  min-height:100svh;
+  padding:76px 16px max(28px,env(safe-area-inset-bottom));
+  gap:0;
+  color:#fff1d6;
+  background:
+    radial-gradient(ellipse 32% 5% at 50% 76%,#020607cb,transparent 80%),
+    radial-gradient(ellipse 48% 15% at 50% 76%,#9ba77342,transparent 80%),
+    radial-gradient(ellipse 53% 57% at 48% 39%,#305854 0%,#163331 43%,transparent 85%),
+    linear-gradient(#050a0e,#091718 61%,#122524 63%,#050a0d 100%);
+}
+.table-surface {
+  position:absolute;inset:62% -75% -90%;z-index:-1;pointer-events:none;
+  transform-origin:50% 0;transform:perspective(380px) rotateX(66deg);
+  background:repeating-linear-gradient(90deg,#dddeae18 0 1px,transparent 1px 104px),
+             repeating-linear-gradient(0deg,#dddeae16 0 1px,transparent 1px 84px);
+  mask-image:radial-gradient(ellipse 25% 60% at 50% 25%,#000,transparent);
+}
+.leave-table {
+  position:absolute;top:16px;left:clamp(16px,4vw,54px);z-index:4;
+  display:flex;align-items:center;gap:9px;min-height:44px;color:#f4eada;
+  text-decoration:none;font:650 14px system-ui;
+}
+.leave-table span{font:300 28px/1 system-ui;margin-top:-4px}
+body[data-screen=rip] .game-profile .profile-link{color:#f4eada}
+body[data-screen=rip] .game-profile #menu-popover summary span{background:#fff1d6}
+body[data-screen=rip] .game-profile #menu-popover summary{border-color:#ffffff60}
+body[data-screen=rip] #rip-view #pack:not(.torn){
+  width:var(--pouch);height:auto;aspect-ratio:197/289;
+  animation:none;flex:none;touch-action:auto;cursor:auto;
+  box-shadow:0 17px 32px #0008,inset 0 0 24px #cfcb8c55;
+}
+body[data-screen=rip] #rip-view #deck{
+  width:var(--print);height:auto;aspect-ratio:5/7;flex:none;
+}
+.stage #pack.torn{visibility:hidden;animation:none}
+.stage #pack .seal{touch-action:none;cursor:grab;min-height:38px;padding:12px 0}
+.stage #pack:not(.peeling) .seal::before,.rip3d-seam-cue {
+  display:grid;place-items:center;width:48px;height:44px;border-radius:23px;
+  background:#ffda80;color:#17221f;border:2px solid #fff0be;
+  box-shadow:0 2px 8px #0009,0 0 0 5px #ffcd6540,0 0 23px #ffc14d88;
+  animation:signal-tab 1.9s ease-in-out 3;
+}
+.stage #pack:not(.peeling) .seal::before{
+  content:"←";position:absolute;right:4px;top:1px;z-index:2;font:700 25px/1 system-ui;
+}
+@keyframes signal-tab{50%{box-shadow:0 2px 8px #0009,0 0 0 10px #ffcd6515,0 0 34px #ffc14dbb}}
 .rip3d-canvas{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;display:block}
+.stage>#rip-3d{z-index:0}
 .stage[data-rip3d=ready] #pack,
 .stage[data-rip3d=ready] #deck .peek-card,
 .stage[data-rip3d=ready] #deck .deck-back,
-.stage[data-rip3d=ready] #deck .active-card .rotator,
-.stage[data-rip3d=ready] #deck .spark{opacity:0!important}
-.stage[data-rip3d=ready] #deck>.active-card:focus-visible{outline:2px solid #8b481a;outline-offset:3px}
-.stage[data-rip3d=ready] #action,.stage[data-rip3d=ready] #flip,.stage[data-rip3d=ready] #practice-pack,.stage[data-rip3d=ready] #hint{position:relative;z-index:2}
-@media(prefers-reduced-motion:reduce){.stage .rip3d-canvas{display:none}}
-.stage>#rip-3d{z-index:0}
-@media(min-width:900px) and (min-height:620px){
-  #rip-view .stage[data-rip3d=ready] #pack:not(.torn){width:228px;height:334px}
-  #rip-view .stage[data-rip3d=ready] #deck{width:214px;height:300px}
-}
-.rip3d-seam-sensor{position:absolute;z-index:1;pointer-events:auto;touch-action:none;cursor:grab}
-.stage:not([data-rip3d=ready]) .rip3d-seam-sensor{display:none!important}
-.rip3d-seam-cue{position:absolute;transform:translateY(-50%);z-index:2;pointer-events:none;width:41px;height:23px;display:grid;place-items:center;border-radius:20px;color:#fef2d6;background:#244536;border:1px solid #f0c576}
-.rip3d-seam-cue::before{content:"";position:absolute;left:-9px;top:calc(50% - 3px);width:6px;height:6px;border:1px solid #fff0bd;border-radius:50%;background:#bb6a20;box-shadow:0 0 0 0 #f9bd65;animation:peel-spot 1.6s ease-out infinite}
-@keyframes peel-spot{0%,20%{box-shadow:0 0 0 0 #f9bd65b3}74%,100%{box-shadow:0 0 0 6px #f9bd6500}}
-.stage:not([data-rip3d=ready]) #pack:not(.torn):not(.opening) .seal::before{content:"›";display:grid;place-items:center;position:absolute;right:5px;top:50%;transform:translateY(-50%);width:17px;height:17px;background:#294936;color:#fff5d5;border:1px solid #f7d18c;border-radius:50%;font:700 14px/1 system-ui;z-index:1}
-@media(prefers-reduced-motion:reduce){.rip3d-seam-cue::before{animation:none}}
-
+.stage[data-rip3d=ready] #deck .active-card .rotator{opacity:0!important}
 .stage[data-rip3d=ready] #pack{pointer-events:none}
+.rip3d-seam-sensor{position:absolute;z-index:1;pointer-events:auto;touch-action:none;cursor:grab}
+.stage:not([data-rip3d=ready]) :is(.rip3d-seam-sensor,.rip3d-seam-cue){display:none!important}
+.rip3d-seam-cue{position:absolute;transform:translate(-50%,-50%);z-index:2;pointer-events:none}
+.rip3d-seam-cue svg *{stroke:#18251e}
+.stage:has(#pack.peeling){cursor:grabbing}
+.stage:has(#pack.peeling) .rip-controls::before{
+  content:"Keep pulling left";position:absolute;bottom:100%;color:#ffe4a9;font:650 14px system-ui;
+}
+.stage:has(#pack.release-ready) .rip-controls::before{content:"Release to open"}
+.stage:has(#pack.opening) .rip-controls::before{content:none}
+.rip-controls{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:35px}
+.stage .rip-controls :is(#action,#practice-pack,#flip){
+  background:#101d1dd9;color:#f9e8c5;border:1px solid #e7cd9270;
+  padding:8px 17px;margin:0;min-height:44px;font:650 14px/1.25 system-ui;box-shadow:none;
+}
+.stage .rip-controls #flip{background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:4px}
+.stage .rip-controls button:hover:not(:disabled){border-color:#ffdf98;color:white}
+.stage #hint{position:relative;z-index:2;color:#d1d9cf;text-align:center;font:500 13px/1.5 system-ui;margin:10px 0 0;max-width:38ch}
+.stage :focus-visible{outline:3px solid #ffe18b;outline-offset:4px}
+.stage .rip-empty{color:#fff1d6}
+.stage:is(.practice,.late-held,.practice-offer)::after{color:#ffdf98;right:auto;top:66px}
+body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
+.pull-cue{
+  position:absolute;z-index:3;bottom:-27px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:9px;white-space:nowrap;touch-action:none;cursor:grab;
+  padding:5px 14px;border-radius:18px;background:#ffe1a0;color:#18221c;
+  border:1px solid #fff3c7;box-shadow:0 3px 15px #0008;font:700 12px/1.25 system-ui;
+}
+.pull-cue b{font-size:17px}
+#deck.dragging .pull-cue{opacity:0}
+#deck:is(.committing,.arriving) .pull-cue,#deck:has(.flipped) .pull-cue{visibility:hidden}
+#deck.arriving{pointer-events:none}
+#deck.arriving~.rip-controls,#deck.arriving~#hint{visibility:hidden}
+#deck .active-card{inset:0;touch-action:none}
+#deck .active-card:focus-visible{outline:3px solid #ffe18b;outline-offset:4px}
+
+/* The complete print always scales as one piece. Only light and pose change. */
+.card.printed,.card-back{padding:0;border:0;background:none;border-radius:3.5% / 2.5%;overflow:hidden}
+.card.printed img,.card-back img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#grid .printed,#detail .printed{display:block;width:100%;height:auto;aspect-ratio:5/7}
+#grid .printed{box-shadow:0 3px 4px #0003,0 10px 20px #10262529;transition:transform .18s}
+.printed.foil-print::after{
+  content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+  background:linear-gradient(115deg,transparent 36%,#6bedff42 43%,#fff9ca80 48%,#ffa6ed45 52%,transparent 61%);
+  background-size:220% 100%;background-position:var(--light,65%) center;
+  mask-image:linear-gradient(to bottom,#000,#0004 20%,#0002 64%,#000 95%);
+}
+#grid .foil-print:hover{--light:35%}
+#inspect{width:min(960px,calc(100% - 28px));padding:clamp(20px,4vw,48px);max-height:94dvh;overscroll-behavior:contain}
+#inspect::backdrop{background:#020a0dda;backdrop-filter:blur(7px)}
+#inspect #close{z-index:4;min-width:44px;min-height:44px;background:var(--paper)}
+#inspect #detail{margin:0;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(22px,4vw,52px)}
+#inspect #pet-name{font:500 clamp(32px,4vw,50px)/1.06 Georgia;margin:10px 0 18px}
+#inspect #detail p:not(.eyebrow){line-height:1.6}
+.inspect-print{perspective:1100px;text-align:center;min-width:0}
+.inspect-turn{
+  position:relative;aspect-ratio:5/7;width:min(100%,46dvh);margin:0 auto 12px;
+  transform-style:preserve-3d;transform:rotateX(var(--pitch,0deg)) rotateY(calc(var(--yaw,0deg) + var(--side,0deg)));
+  transition:transform .28s ease-out;touch-action:pan-y;
+}
+.inspect-turn.is-back{--side:180deg}
+.inspect-turn>*{position:absolute;inset:0;backface-visibility:hidden;box-shadow:0 8px 24px #15281d40}
+.inspect-turn .card-back{transform:rotateY(180deg)}
+#inspect #back{display:block;margin:16px 0 0 auto}
+#inspect #share-fallback{width:100%}
+@media(max-width:650px){
+  #inspect #detail{grid-template-columns:1fr;gap:12px}
+  #inspect{padding:44px 22px 22px}
+  .inspect-turn{width:min(68vw,42dvh)}
+  #inspect #detail .eyebrow{margin:0}
+  body[data-screen=rip] #rip-award{top:64px}
+}
+@media(max-height:600px){
+  body[data-screen=rip] #rip-view .stage{padding-block:54px 12px;--pouch:min(62vw,36svh);--print:min(60vw,36svh)}
+  .rip-controls{margin-top:22px}
+  .stage #hint{margin-top:3px}
+  body[data-screen=rip] #rip-award{top:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .stage #pack .seal::before,.rip3d-seam-cue,.inspect-turn,#grid .printed{animation:none!important;transition:none!important}
+}
+
+#deck:has(.pull-cue)~.rip-controls{margin-top:47px}
+.pull-cue::after{content:"";position:absolute;inset:-6px 0}
+.illustration-note{display:block;color:#486254;margin-top:-9px;font-size:12px}
+.stage:not([data-rip3d=ready]) #pack.peeling .seal{
+  transform:none;clip-path:inset(0 calc(var(--tear)*100%) 0 0);
+}
+.stage:not([data-rip3d=ready]) #pack.opening .seal{animation:release-left .3s ease-in both}
+@keyframes release-left{to{transform:translate(-110%,-30px) rotate(14deg);opacity:0}}

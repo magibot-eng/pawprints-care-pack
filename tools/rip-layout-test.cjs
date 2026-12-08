@@ -46,21 +46,21 @@ const target=process.env.PAW_URL||pathToFileURL(resolve('dist/index.html')).href
       await page.waitForSelector('[data-rip3d=ready] canvas',{state:'attached',timeout:15000});
       assert.equal(await page.locator('[data-rip3d=ready] canvas').count(),1);
       const seam=await page.waitForFunction(()=>window.pawRip3d?.getSeamBounds?.()).then(h=>h.jsonValue());
-      const point={x:(seam.left+seam.right)/2,y:(seam.top+seam.bottom)/2};
+      const point={x:seam.right-16,y:(seam.top+seam.bottom)/2};
       if(width>400){
         await page.mouse.move(point.x,point.y);
         await page.mouse.down();
-        await page.mouse.move(point.x+22,point.y,{steps:5});
+        await page.mouse.move(point.x-22,point.y,{steps:5});
         await page.mouse.up();
         assert.equal(await page.locator('.active-card').count(),0);
         const retry=await page.evaluate(()=>window.pawRip3d.getSeamBounds());
-        const x=(retry.left+retry.right)/2,y=(retry.top+retry.bottom)/2;
+        const x=retry.right-16,y=(retry.top+retry.bottom)/2;
         await page.mouse.move(x,y);await page.mouse.down();
-        await page.mouse.move(x+122,y-8,{steps:12});await page.mouse.up();
+        await page.mouse.move(x-(retry.right-retry.left)*.7,y-8,{steps:12});await page.mouse.up();
       }else{
         const cdp=await page.context().newCDPSession(page);
         await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
-        for(let i=1;i<=7;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:point.x+i*12,y:point.y-5}]});
+        for(let i=1;i<=7;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:point.x-i*(seam.right-seam.left)*.1,y:point.y-5}]});
         await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       }
       await page.locator('.active-card').waitFor();

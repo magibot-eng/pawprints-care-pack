@@ -19,7 +19,7 @@ for(const row of data.rows){
 let html=readFileSync('src/template.html','utf8')
  .replace('__DATA__',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
  .replace('__STYLE__',()=>['style','shop','account','routes','rip3d'].filter(n=>existsSync('src/'+n+'.css')).map(n=>readFileSync('src/'+n+'.css','utf8')).join('\n'))
- .replace('__APP__',()=>['app','campaign','shop','account','routes'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
+ .replace('__APP__',()=>['prints','app','campaign','shop','account','routes'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
 mkdirSync(out,{recursive:true});
 if (existsSync('src/rip3d.mjs')) {
   const {build}=await import('esbuild');

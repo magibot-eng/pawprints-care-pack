@@ -39,13 +39,13 @@ function start(){
 
   const shadeCanvas=document.createElement('canvas');shadeCanvas.width=128;shadeCanvas.height=64;
   const shadeCtx=shadeCanvas.getContext('2d'), shadeGrad=shadeCtx.createRadialGradient(64,32,3,64,32,61);
-  shadeGrad.addColorStop(0,'rgba(17,43,30,.50)');shadeGrad.addColorStop(.42,'rgba(17,43,30,.23)');shadeGrad.addColorStop(1,'rgba(17,43,30,0)');
+  shadeGrad.addColorStop(0,'rgba(0,0,0,.50)');shadeGrad.addColorStop(.42,'rgba(0,0,0,.23)');shadeGrad.addColorStop(1,'rgba(0,0,0,0)');
   shadeCtx.scale(1,.50);shadeCtx.fillStyle=shadeGrad;shadeCtx.fillRect(0,0,128,128);
   const shadowTex=new T.CanvasTexture(shadeCanvas),shadow=new T.Mesh(new T.PlaneGeometry(284,120),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.48}));
   shadow.renderOrder=-10;scene.add(shadow);
   const noCap=new T.MeshBasicMaterial({visible:false});
   const frame=new T.Group();scene.add(frame);
-  const discard=new T.Group();scene.add(discard);
+
   const film=new T.Group();scene.add(film);
   const cards=new T.Group();scene.add(cards);
   const seam=new T.Group();frame.add(seam);
@@ -58,7 +58,7 @@ function start(){
     tex.anisotropy=Math.min(6,renderer.capabilities.getMaxAnisotropy());
     return {tex,g,w,h};
   }
-  const hue='#e8ba67', paper='#f7ebd6', green='#124735';
+  const hue='#e8ba67', paper='#f7ebd6';
   function linen(g,w,h,bright=.12){
     for(let i=-h;i<w+h;i+=12){g.strokeStyle=i%36===0?`rgba(239,255,207,${bright})`:`rgba(0,27,20,${bright*.68})`;g.lineWidth=i%36===0?1.1:.65;g.beginPath();g.moveTo(i,h);g.lineTo(i+h*.66,0);g.stroke();}
   }
@@ -85,20 +85,36 @@ function start(){
   function drawWrapper(g,w,h,isBack,fig){
     const gradient=g.createLinearGradient(0,0,w,h);
     gradient.addColorStop(0,'#1c5a43');gradient.addColorStop(.35,'#144535');gradient.addColorStop(.65,'#0b3328');gradient.addColorStop(1,'#235b44');
-    g.fillStyle=gradient;g.fillRect(0,0,w,h);linen(g,w,h,.1);
-    g.strokeStyle='#e1af607c';g.lineWidth=2;rrect(g,27,31,w-54,h-65,11);g.stroke();
-    g.strokeStyle='#e1af6030';g.lineWidth=1;rrect(g,37,41,w-74,h-85,8);g.stroke();
+    g.fillStyle=gradient;g.fillRect(0,0,w,h);linen(g,w,h,.045);
+    // Long satin highlights and pleated edge welds stay in the printed foil.
+    const sheen=g.createLinearGradient(0,h*.1,w,h*.3);
+    for(const [at,col] of [[0,'#0009'],[.04,'#ffeaba45'],[.06,'#00150c75'],[.13,'#87ffe832'],[.24,'#0001'],[.53,'#00181650'],[.69,'#f8d98b26'],[.76,'#fff3c309'],[.92,'#05171048'],[.97,'#85d9d036'],[1,'#0006']])sheen.addColorStop(at,col);
+    g.fillStyle=sheen;g.fillRect(0,0,w,h);
+    for(const edge of [0,w-14])for(let x=0;x<14;x++){
+      g.fillStyle=x%4===0?'#d1ffe147':x%4===1?'#001d1f9c':'#0e332033';g.fillRect(edge+x,0,1,h);
+    }
+    g.strokeStyle='#e1af607c';g.lineWidth=2;rrect(g,27,31,w-54,h-113,11);g.stroke();
+    g.strokeStyle='#e1af6030';g.lineWidth=1;rrect(g,37,41,w-74,h-133,8);g.stroke();
     if(isBack){
       paw(g,w*.5,h*.43,3.1,hue);line(g,'PAWPRINTS',w*.5,h*.62,36,paper,'Georgia');line(g,'FIVE TRUE ANIMAL STORIES',w*.5,h*.705,14,'#e6cda7');
       for(let i=0;i<25;i++){g.fillStyle=i%3?'#c6a76c':'#66543e';g.fillRect(w*.37+i*5,h*.79,1+(i%3),38);}
     }else{
-      line(g,'FIELD NOTES     /     01',w*.5,h*.143,17,'#f3d8a9');
-      if(fig)g.drawImage(fig,w*.137,h*.175,w*.725,h*.43);else heroFallback(g,w*.2,h*.19,w*.6,h*.34);
-      line(g,'THE',w*.5,h*.633,36,'#f9e6bb','Georgia');line(g,'CARE PACK',w*.5,h*.716,70,'#f9e6bb','Georgia');
-      line(g,'FIVE TRUE ANIMAL STORIES',w*.5,h*.82,17,'#e4c99c');
+      // Same animal mark, title lockup and caption as the shop wrapper.
+      if(fig)g.drawImage(fig,w*.19,h*.058,w*.62,h*.35);
+      else heroFallback(g,w*.19,h*.058,w*.62,h*.35);
+      const gold=g.createLinearGradient(0,0,w,0);
+      for(const [at,col] of [[0,'#c28c40'],[.22,'#ffeec7'],[.5,'#f4c87b'],[.78,'#fff0be'],[1,'#c59347']])gold.addColorStop(at,col);
+      line(g,'THE',w*.5,h*.482,64,gold,'Georgia');
+      line(g,'CARE PACK',w*.5,h*.570,64,gold,'Georgia');
+      const caption=wrapper.querySelector('small')?.textContent.trim()||'FIVE ANIMAL STORIES';
+      g.save();g.letterSpacing='2.7px';
+      line(g,caption,w*.5,h*.695,19,'#f7e3b4');g.restore();
     }
-    for(let x=1;x<w;x+=5){g.fillStyle=x%2?'#9ab29a42':'#50766166';g.fillRect(x,h-23,2,18);}
-    g.strokeStyle='#d6dbb37a';g.lineWidth=2;g.beginPath();g.moveTo(0,h-21);g.lineTo(w,h-21);g.stroke();
+    // Match the gold lower weld visible on the shop pack.
+    const crimp=g.createLinearGradient(0,h-53,0,h);
+    for(const [t,c] of [[0,'#98602d'],[.2,'#f1ca78'],[.6,'#c99b48'],[.92,'#ffdf90'],[1,'#855526']])crimp.addColorStop(t,c);
+    g.fillStyle=crimp;g.fillRect(0,h-53,w,53);
+    for(let x=1;x<w;x+=5){g.fillStyle=x%2?'#fff5be55':'#56351c66';g.fillRect(x,h-53,2,53);}
   }
   const wrapperFront=panelTexture((g,w,h)=>drawWrapper(g,w,h,false));
   const wrapperBack=panelTexture((g,w,h)=>drawWrapper(g,w,h,true));
@@ -106,56 +122,26 @@ function start(){
   const seamArt=panelTexture((g,w,h)=>{
     const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#7e5427');gr.addColorStop(.2,'#f2d387');gr.addColorStop(.51,'#d7a64f');gr.addColorStop(.82,'#ffe0a0');gr.addColorStop(1,'#6c461f');g.fillStyle=gr;g.fillRect(0,0,w,h);
     for(let x=2;x<w;x+=8){g.fillStyle=x%3?'#80542042':'#fff2bc66';g.fillRect(x,1,3,h-3);}
-    line(g,'+       P E E L   H E R E       +',w/2,h*.49,20,'#282414');
+    const shine=g.createLinearGradient(0,0,w,0);
+    for(const [t,c] of [[0,'#43240066'],[.23,'#fff5c77a'],[.49,'#ffce6e55'],[.76,'#ae642722'],[.9,'#fff8b988'],[1,'#76461277']])shine.addColorStop(t,c);
+    g.fillStyle=shine;g.fillRect(0,0,w,h);
+    line(g,'←     P U L L   L E F T',w/2,h*.49,24,'#161710');
   },512,64);
-  const backArt=panelTexture((g,w,h)=>{
-    const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#286446');gr.addColorStop(1,'#092f25');g.fillStyle=gr;g.fillRect(0,0,w,h);linen(g,w,h,.11);
-    g.strokeStyle='#d7aa65';g.lineWidth=8;rrect(g,15,15,w-30,h-30,17);g.stroke();
-    g.lineWidth=2;rrect(g,30,30,w-60,h-60,13);g.stroke();
-    for(const u of [65,w-65])for(const v of [65,h-65])paw(g,u,v,.42,'#d7aa65');
-    g.strokeStyle='#dfb76e8f';g.beginPath();g.arc(w/2,h*.47,140,0,Math.PI*2);g.stroke();g.beginPath();g.arc(w/2,h*.47,128,0,Math.PI*2);g.stroke();
-    paw(g,w/2,h*.47,3.15,hue);line(g,'PAWPRINTS',w/2,h*.74,43,paper,'Georgia');line(g,'THE CARE PACK',w/2,h*.80,19,'#e7c995');
-  },468,654);
-  const paintColors={clay:['#694731','#dec3a2'],olive:['#4c562b','#d9dec0'],blue:['#244d56','#c4dce3'],gold:['#614b1b','#f0dca0'],rose:['#743f4d','#e8bec2']};
-  const storyData=(()=>{try{return JSON.parse(document.querySelector('#story-data')?.textContent||'{}').rows||[];}catch{return[];}})();
-  function cover(g,img,x,y,w,h){
-    const k=Math.max(w/img.naturalWidth,h/img.naturalHeight);
-    const dw=img.naturalWidth*k,dh=img.naturalHeight*k;
-    g.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
-  }
-  function drawFront(g,w,h,s,i,img){
-    const [ink,tint]=paintColors[s.tone]||paintColors.clay;
-    g.fillStyle='#eee4c9';g.fillRect(0,0,w,h);
-    const root=g.createLinearGradient(0,0,w,h);root.addColorStop(0,'#fffaed');root.addColorStop(.78,'#f6efdb');root.addColorStop(1,'#e6d3aa');
-    rrect(g,9,9,w-18,h-18,17);g.fillStyle=root;g.fill();
-    g.strokeStyle=ink;g.lineWidth=2;rrect(g,15,15,w-30,h-30,13);g.stroke();
-    line(g,'CASE '+String(i+1).padStart(2,'0')+'   /   '+String(s.species||'Animal').toUpperCase(),w/2,55,24,ink);
-    const x=28,y=91,iw=w-56,ih=h-245;
-    g.save();rrect(g,x,y,iw,ih,12);g.clip();g.fillStyle=tint;g.fillRect(x,y,iw,ih);linen(g,w,h,.07);
-    if(img)cover(g,img,x,y,iw,ih);else{
-      g.fillStyle=ink;g.beginPath();g.arc(w/2,y+ih*.53,ih*.27,0,Math.PI*2);g.fill();paw(g,w/2,y+ih*.52,3.1,paper);
-    }
-    g.restore();
-    g.strokeStyle=ink+'80';g.lineWidth=1;rrect(g,x,y,iw,ih,12);g.stroke();
-    let size=52;
-    while(size>22){g.font='600 '+size+'px Georgia';if(g.measureText(String(s.name||'An animal story')).width<w-65)break;size-=2;}
-    line(g,s.name||'An animal story',w/2,h-102,size,ink,'Georgia','600');
-    const caption=s.tone==='rose'?'MEDICAL EMERGENCY     /     FOIL':(s.need||'Medical Emergency').toUpperCase();
-    line(g,caption,w/2,h-50,17,ink);
-    paw(g,34,h-49,.27,ink);paw(g,w-34,h-49,.27,ink);
-  }
-  const fronts=storyData.map((s,i)=>{
-    const t=panelTexture((g,w,h)=>drawFront(g,w,h,s,i),468,654);
-    if(s.photo)loadImage(s.photo,im=>{
-      try{
-        drawFront(t.g,t.w,t.h,s,i,im);
-        // Bail back to the painted design if the image cannot become a readable texture.
-        t.g.getImageData(0,0,1,1);t.tex.needsUpdate=true;dirty();
-      }catch{/* same-origin/data assets are preferred */}
+  // The exact same print is used by the DOM, collection, inspector and WebGL.
+  // If any print fails to decode, keep the accessible DOM renderer in charge.
+  const storyData=JSON.parse(document.querySelector('#story-data').textContent).rows;
+  let pending=storyData.length+1;
+  function printTexture(url){
+    const t=panelTexture(()=>{},1000,1400);
+    const image=loadImage(url,im=>{
+      t.g.drawImage(im,0,0,t.w,t.h);
+      t.tex.needsUpdate=true;pending--;dirty();
     });
-    return t;
-  });
-  const fallbackFront=panelTexture((g,w,h)=>drawFront(g,w,h,{},0),468,654);
+    image.onerror=()=>disable();
+    return t.tex;
+  }
+  const backArt=printTexture(window.pawBack);
+  const fronts=storyData.map((s,i)=>printTexture(window.pawPrint(s,i)));
   function rounded(w,h,r,jag=false){
     const s=new T.Shape(),x=w*.5,y=h*.5;s.moveTo(-x+r,-y);s.lineTo(x-r,-y);s.quadraticCurveTo(x,-y,x,-y+r);s.lineTo(x,y-r);s.quadraticCurveTo(x,y,x-r,y);
     if(jag){
@@ -171,23 +157,35 @@ function start(){
     return new T.MeshPhysicalMaterial({map,color:0xffffff,roughness:.51,metalness:.12,clearcoat:.48,clearcoatRoughness:.33,...opts});
   }
   const wrapW=197,wrapH=289,seamH=20,bodyH=wrapH-seamH,cardW=186,cardH=260;
-  const softMat=lit(wrapperFront.tex,{roughness:.38,metalness:.58,clearcoat:.7});
+  const softMat=lit(wrapperFront.tex,{roughness:.41,metalness:.60,clearcoat:.25,envMapIntensity:.68});
   const rearMat=lit(wrapperBack.tex,{roughness:.4,metalness:.52,clearcoat:.7});
   const metalEdge=lit(null,{color:0xb6c3a5,metalness:.83,roughness:.35});
-  const seamMat=lit(seamArt.tex,{roughness:.28,metalness:.59,clearcoat:.86,side:T.DoubleSide});
-  const geoFrame=new T.ExtrudeGeometry(rounded(wrapW,bodyH,5,true),{depth:4,steps:1,bevelEnabled:true,bevelSegments:2,bevelThickness:1.6,bevelSize:1.4,curveSegments:6});
-  geoFrame.translate(0,0,-2);
-  const bodyFace=face(wrapW,bodyH,5,true), bodyBack=face(wrapW,bodyH,5,true);
-  const makeBody=()=>{
-    const g=new T.Group(),core=new T.Mesh(geoFrame,[noCap,metalEdge]),back=new T.Mesh(bodyBack,rearMat),surface=new T.Mesh(bodyFace,softMat);
-    back.position.z=-4.65;back.rotation.y=Math.PI;surface.position.z=4.65;
-    g.add(core,back,surface);
-    g.position.y=-seamH*.5;
-    return g;
-  };
-  const mainBody=makeBody(), discarded=makeBody();frame.add(mainBody);discard.add(discarded);
+  // Keep the directional instruction readable at every light angle.
+  const seamMat=new T.MeshBasicMaterial({map:seamArt.tex,toneMapped:false,side:T.DoubleSide});
+  // Two separate skins leave an actual open pocket. The front bows out between
+  // the seals and the rear lip remains behind the sliding card throughout.
+  function skin(side){
+    const g=new T.PlaneGeometry(wrapW,bodyH,96,88),p=g.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),u=x/wrapW+.5,v=y/bodyH+.5;
+      const edge=Math.min(u,1-u),end=Math.min(v,1-v);
+      const fullness=Math.min(1,edge*10,end*18);
+      const folds=(Math.sin(u*57+v*7)+.48*Math.sin(u*88-v*13))*
+        (.18+.82*Math.exp(-end*13))*(.4+Math.exp(-edge*16));
+      const lip=v===1?-.6+1.2*Math.sin(91*u)+.38*Math.sin(223*u):0;
+      const z=side*(4.5+fullness*(2.4+2*Math.sin(Math.PI*u))+folds);
+      p.setXYZ(i,x,y+lip,z);
+    }
+    g.computeVertexNormals();return g;
+  }
+  const surface=new T.Mesh(skin(1),softMat),rear=new T.Mesh(skin(-1),rearMat);
+  rear.material.side=T.DoubleSide;
+  const rearLip=new T.Mesh(new T.PlaneGeometry(wrapW-1,8),metalEdge);
+  rearLip.position.set(0,bodyH/2-2,-4.2);
+  const mainBody=new T.Group();mainBody.add(rear,rearLip,surface);
+  mainBody.position.y=-seamH*.5;frame.add(mainBody);
   function seamMesh(){
-    const g=new T.PlaneGeometry(wrapW,20,34,2);
+    const g=new T.PlaneGeometry(wrapW,21,64,5);
     const mesh=new T.Mesh(g,seamMat);
     mesh.userData.origin=g.attributes.position.array.slice();
     return mesh;
@@ -209,20 +207,30 @@ function start(){
   const tearTip=new T.Sprite(new T.SpriteMaterial({map:hotTexture,transparent:true,depthWrite:false,toneMapped:false,opacity:.88}));
   tearTip.visible=false;frame.add(tearTip);
   const releasePosition=new T.Vector3(), releaseScale=new T.Vector3(1,1,1),releaseRotation=new T.Quaternion(), releaseSpin=new T.Quaternion(), releaseEuler=new T.Euler();
+  const rimGlow=new T.Sprite(new T.SpriteMaterial({map:hotTexture,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending}));
+  scene.add(rimGlow);
   let releaseShape=null;
   const cardCore=new T.ExtrudeGeometry(rounded(cardW,cardH,7),{depth:1.6,bevelEnabled:true,bevelSegments:2,bevelSize:.72,bevelThickness:.75,curveSegments:6});
   cardCore.translate(0,0,-.8);
   const cardGeo=face(cardW,cardH,7);
   const edgeMat=lit(null,{color:0xe6d2b2,metalness:.27,roughness:.50,clippingPlanes:[plateClip]});
-  const cardBackMat=lit(backArt.tex,{roughness:.45,metalness:.29,envMapIntensity:.56,clippingPlanes:[plateClip]});
+
   const printed=map=>new T.MeshBasicMaterial({map,color:0xffffff,toneMapped:false,clippingPlanes:[plateClip]});
-  const frontMaterials=fronts.map(t=>printed(t.tex));
-  const frontMissing=printed(fallbackFront.tex);
+  const cardBackMat=printed(backArt),frontMaterials=fronts.map(printed);
+  const foilMask=panelTexture((g,w,h)=>{
+    g.fillStyle='black';g.fillRect(0,0,w,h);
+    g.strokeStyle='white';g.lineWidth=14;rrect(g,12,12,w-24,h-24,13);g.stroke();
+    g.lineWidth=3;rrect(g,29,29,w-58,h-58,12);g.stroke();
+    // Keep the centre, faces and all text clear.
+    const glow=g.createLinearGradient(0,0,w,0);
+    for(const [at,c] of [[0,'#777'],[.22,'#000'],[.78,'#000'],[1,'#777']])glow.addColorStop(at,c);
+    g.fillStyle=glow;g.fillRect(28,80,w-56,h*.64);
+  },500,700).tex;foilMask.colorSpace=T.NoColorSpace;
   const foilGlint=lit(null,{color:0xeedccd,roughness:.25,metalness:.79,clearcoat:.92,
     iridescence:.94,iridescenceIOR:1.38,iridescenceThicknessRange:[110,355],envMapIntensity:1.25,
-    transparent:true,opacity:.19,depthWrite:false,clippingPlanes:[plateClip]});
+    alphaMap:foilMask,transparent:true,opacity:.46,depthWrite:false,clippingPlanes:[plateClip]});
   function makeCard(){
-    const base=new T.Group(),front=new T.Mesh(cardGeo,frontMissing),foil=new T.Mesh(cardGeo,foilGlint),back=new T.Mesh(cardGeo,cardBackMat),middle=new T.Mesh(cardCore,[noCap,edgeMat]);
+    const base=new T.Group(),front=new T.Mesh(cardGeo,cardBackMat),foil=new T.Mesh(cardGeo,foilGlint),back=new T.Mesh(cardGeo,cardBackMat),middle=new T.Mesh(cardCore,[noCap,edgeMat]);
     front.position.z=1.93;foil.position.z=2.02;foil.visible=false;back.position.z=-1.93;back.rotation.y=Math.PI;
     base.add(middle,front,foil,back);cards.add(base);return {base,front,foil};
   }
@@ -231,15 +239,15 @@ function start(){
 
   let w=0,h=0,raf=0,visible=true,stopped=false,pointerX=0,pointerY=0,targetX=0,targetY=0;
   let secure=false,lastTime=-1,phase='idle',phaseAt=-9999,oldIndex=-1,firstSeen=-9999,detachedAt=-9999,lastPull=0,turn=0;
-  let seamX=0,seamY=0,lastSeamX=0,lastSeamY=0,seamDirection=1,peelProgress=0;
-  const openOrigin=new T.Vector2(), baseTilt=new T.Euler(), rememberedSize=new T.Vector2(1,1);
+  let seamX=0,seamY=0,peelProgress=0,releaseProgress=0;
+  const openOrigin=new T.Vector2(), releaseTilt=new T.Euler(), rememberedSize=new T.Vector2(1,1);
   let projectedSeam=null,sensorCss='',cueCss='';
   const projectedVertex=new T.Vector3(), seamSensor=document.createElement('div');
   seamSensor.className='rip3d-seam-sensor';seamSensor.setAttribute('aria-hidden','true');seamSensor.hidden=true;
   stage.append(seamSensor);
   const seamCue=document.createElement('div');
   seamCue.className='rip3d-seam-cue';seamCue.setAttribute('aria-hidden','true');seamCue.hidden=true;
-  seamCue.innerHTML='<svg viewBox="0 0 39 20" width="39" height="20" focusable="false"><path d="M4 7v6M8 5v10" stroke="#f5c879" stroke-width="1.7" stroke-linecap="round"/><path d="M14 10h18m-5-5 6 5-6 5" fill="none" stroke="#fff3d4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  seamCue.innerHTML='<svg viewBox="0 0 39 20" width="39" height="20" focusable="false"><path d="M33 7v6M29 5v10M23 10H5m5-5-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   stage.append(seamCue);
   function seamBounds(){
     if(!secure||stopped||phase!=='sealed'||!projectedSeam||!wrapper.offsetWidth||wrapper.classList.contains('opening')||wrapper.classList.contains('torn'))return null;
@@ -267,6 +275,7 @@ function start(){
     // Only this patch disables touch scrolling. It bubbles pointer events to the
     // original stage handler but doesn't replace or capture the authoritative drag.
     const pad=19;
+    left=right-Math.max(64,(right-left)*.32);
     const css='left:'+Math.floor(left-pad)+'px;top:'+Math.floor(top-pad)+'px;width:'+Math.ceil(right-left+pad*2)+'px;height:'+Math.ceil(bottom-top+pad*2)+'px';
     if(css!==sensorCss){seamSensor.style.cssText=css;sensorCss=css;}
     if(seamSensor.hidden)seamSensor.hidden=false;
@@ -275,7 +284,7 @@ function start(){
       if(!seamCue.hidden)seamCue.hidden=true;
     }else{
       projectedVertex.set(wrapW*.5-1,1,1).applyMatrix4(sealedStrip.matrixWorld).project(camera);
-      const cx=clamp((projectedVertex.x*.5+.5)*w+10,0,w-45);
+      const cx=clamp((projectedVertex.x*.5+.5)*w-12,24,w-24);
       const cy=(.5-projectedVertex.y*.5)*h;
       const cue='left:'+Math.round(cx)+'px;top:'+Math.round(cy)+'px';
       if(cue!==cueCss){seamCue.style.cssText=cue;cueCss=cue;}
@@ -285,6 +294,7 @@ function start(){
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
   const lerp=(a,b,x)=>a+(b-a)*x;
   const ease=x=>1-Math.pow(1-clamp(x,0,1),3);
+  const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
   function dirty(){
     if(!stopped&&visible&&!raf)raf=requestAnimationFrame(draw);
   }
@@ -309,6 +319,9 @@ function start(){
   },{passive:true});
   stage.addEventListener('pointerleave',()=>{targetX=targetY=0;dirty();},{passive:true});
   window.addEventListener('scroll',dirty,{passive:true});
+  wrapper.addEventListener('animationend',dirty);
+  wrapper.addEventListener('transitionend',dirty);
+  ro.observe(wrapper);ro.observe(deck);
   function localRect(el){
     const origin=stage.getBoundingClientRect(),b=el.getBoundingClientRect();
     return {x:b.left-origin.left+b.width/2-w/2,y:h/2-(b.top-origin.top+b.height/2),width:b.width,height:b.height,offsetW:el.offsetWidth,offsetH:el.offsetHeight,top:b.top-origin.top};
@@ -323,15 +336,17 @@ function start(){
     p.needsUpdate=true;mesh.geometry.computeVertexNormals();
     mesh.rotation.y=turnAmount*.36;mesh.rotation.x=up*.14;
   }
-  function peelFoil(mesh,progress,dir,dx,dy) {
+  function peelFoil(mesh,progress,dx,dy) {
     const p=mesh.geometry.attributes.position,O=mesh.userData.origin;
     const cut=1-progress;
     for(let i=0;i<p.count;i++){
-      const x=O[i*3],y=O[i*3+1],u=(dir*x/wrapW)+.5;
+      const x=O[i*3],y=O[i*3+1],u=x/wrapW+.5;
       const f=progress>.001?clamp((u-cut)/progress,0,1):0;
       const load=f*f*(3-2*f);
       const coil=Math.sin(f*Math.PI)*progress;
-      p.setXYZ(i,x+dx*.87*load-dir*coil*7,y+load*(dy+progress*4)+coil*(9+y*.22),25*coil+load*Math.abs(dx)*.13);
+      // Roll the freed ribbon towards the viewer. Its end follows the pointer
+      // while the yet-unbroken part remains flush with the crimp.
+      p.setXYZ(i,x+dx*load+coil*12,y+load*(dy+progress*5)+coil*(29+y*.32),49*coil+load*progress*10);
     }
     p.needsUpdate=true;mesh.geometry.computeVertexNormals();
     mesh.rotation.set(0,0,0);
@@ -339,17 +354,17 @@ function start(){
     tearTrace.visible=tearTip.visible=progress>.035;
     if(tearTip.visible){
       for(let j=0;j<tearPoints.count;j++){
-        const at=(cut+(1-cut)*j/(tearPoints.count-1)-.5)*wrapW*dir;
+        const at=(cut+(1-cut)*j/(tearPoints.count-1)-.5)*wrapW;
         tearPoints.setXYZ(j,at,lip+0.25+Math.sin(j*1.9)*1.15,6.0);
       }
       tearPoints.needsUpdate=true;
       const heat=Math.min(1,progress*3.8);
-      tearTip.position.set((cut-.5)*wrapW*dir,lip+.5,6.4);tearTip.scale.setScalar(19+7*heat);
+      tearTip.position.set((cut-.5)*wrapW,lip+.5,6.4);tearTip.scale.setScalar(19+7*heat);
       tearTip.material.opacity=.52+heat*.36;
     }
   }
   function draw(now){
-    raf=0;if(stopped||!visible)return;
+    raf=0;if(stopped||!visible||pending)return;
     try{
       const width=stage.clientWidth,height=stage.clientHeight;
       if(width<4||height<4){dirty();return;}
@@ -373,111 +388,158 @@ function start(){
       const full=wrapper.offsetWidth>0&&!torn;
       const state=opening?'tearing':index>=0?(commit?'advance':dragging?'peek':'revealed'):full?'sealed':'idle';
       const pr=full?localRect(wrapper):null;
-      if(state==='tearing'&&phase!=='tearing'){
-        detachedAt=now;
-        if(pr&&pr.offsetW){openOrigin.set(pr.x,pr.y);rememberedSize.set(pr.offsetW/wrapW,pr.offsetH/wrapH);}
-        lastSeamX=seamX;lastSeamY=seamY;
-        if(phase==='sealed'){
-          sealedStrip.matrixWorld.decompose(releasePosition,releaseRotation,releaseScale);
-          releaseShape=sealedStrip.geometry.attributes.position.array.slice();
-        }else{
-          releasePosition.set(openOrigin.x,openOrigin.y+wrapH*.5-seamH*.5,6);
-          releaseRotation.identity();releaseScale.set(rememberedSize.x,rememberedSize.y,1);releaseShape=null;
+      const shut=state==='sealed';
+      if(shut){
+        // Ignore the shop's DOM entrance transform. A sleeping renderer must
+        // never cache an intermediate horizontal translation as its rest pose.
+        openOrigin.set(0,pr.y);
+        rememberedSize.set(pr.offsetW/wrapW,pr.offsetH/wrapH);
+        detachedAt=firstSeen=-9999;
+      }
+      const started=state==='tearing'&&phase!=='tearing';
+      const missedRelease=index===0&&oldIndex===-1&&phase==='sealed';
+      if(started||missedRelease){
+        detachedAt=now;releaseProgress=peelProgress;releaseTilt.copy(frame.rotation);
+        // A fast pointerup can precede the next paint. Sample the final gesture
+        // directly while the opening class still retains its committed values.
+        if(started&&wrapper.style.getPropertyValue('--tear')){
+          releaseProgress=clamp(parseFloat(wrapper.style.getPropertyValue('--tear')),0,1);
+          seamX=parseFloat(wrapper.style.getPropertyValue('--seam-x'))/rememberedSize.x||0;
+          seamY=-parseFloat(wrapper.style.getPropertyValue('--seam-y'))/rememberedSize.y||0;
         }
-        if(Math.abs(lastSeamX)<15)lastSeamX=seamDirection*55;
+        if(phase!=='sealed'&&pr){
+          openOrigin.set(0,pr.y);rememberedSize.set(pr.offsetW/wrapW,pr.offsetH/wrapH);
+        }
       }
       if(index!==oldIndex){
-        turn=index===0&&oldIndex===-1&&now-detachedAt<900?Math.PI*.11:0;
-        if(index===0&&oldIndex===-1&&now-detachedAt<900)firstSeen=now;
-        if(index===-1&&phase==='revealed'){firstSeen=detachedAt=-9999;lastPull=0;}
-        lastPull=0;oldIndex=index;
+        firstSeen=index===0&&oldIndex===-1&&detachedAt>=0?Math.max(now,detachedAt+225):-9999;
+        turn=lastPull=0;oldIndex=index;
       }
       if(state!==phase)phaseAt=now;
       phase=state;
-      frame.visible=full||((index>=0)&&now-detachedAt<900);
-      discard.visible=false;film.visible=false;cards.visible=index>=0;
+      const elapsed=now-detachedAt,age=now-firstSeen;
+      // Wait for the DOM card even on a throttled frame. The open sleeve
+      // stays put until there is a loaded card to slide out of it.
+      const emerging=index===0&&age<950;
+      const slide=emerging?smooth(age/455):0;
+      const rotate=emerging?smooth((age-470)/420):1;
+      const settleCard=emerging?smooth((age-415)/535):1;
+      const widthAtOpen=rememberedSize.x*wrapW,heightAtOpen=rememberedSize.y*wrapH;
+      const insideWidth=Math.min(widthAtOpen*.91,heightAtOpen*.87*5/7);
+      const rise=Math.max(0,Math.min(45,h*.5-openOrigin.y-insideWidth*.7-64));
+      frame.visible=full||(emerging&&age<465);
+      film.visible=rimGlow.visible=false;cards.visible=index>=0&&(!emerging||age>=0);
       tearTrace.visible=tearTip.visible=false;
       if(frame.visible){
-        const fx=pr?.x??openOrigin.x,fy=pr?.y??openOrigin.y;
-        const shut=state==='sealed';
-        const lower=ease((now-detachedAt)/220);
-        const fall=ease((now-detachedAt-365)/530);
-        const size=pr?new T.Vector2(pr.offsetW/wrapW,pr.offsetH/wrapH):rememberedSize;
-        frame.position.set(shut?fx:lerp(openOrigin.x,-w*.34,fall),shut?fy:lerp(openOrigin.y-42*lower,h*.27,fall),shut?0:22);
-        frame.scale.set(size.x*lerp(1,.49,shut?0:fall),size.y*lerp(1,.25,shut?0:fall),1);
-        baseTilt.set(shut?-pointerY*.19:.05,shut?pointerX*.22:lerp(.03,-.2,fall),shut?.06:-.09+fall*.42);
-        frame.rotation.copy(baseTilt);
-        const x=peeling?parseFloat(wrapper.style.getPropertyValue('--seam-x'))||0:0;
-        const y=peeling?-(parseFloat(wrapper.style.getPropertyValue('--seam-y'))||0):0;
-        seamX=lerp(seamX,x,peeling?perFrame(.66):settle);seamY=lerp(seamY,y,peeling?perFrame(.66):settle);
-        if(peeling&&Math.abs(x)>4)seamDirection=x<0?-1:1;
-        const nextProgress=clamp(Math.hypot(seamX,seamY)/59,0,.96);
-        peelProgress=nextProgress<.016?0:nextProgress;
-        seam.visible=shut;
-        seam.position.set(0,wrapH/2-seamH/2,5);
-        if(shut)peelFoil(sealedStrip,peelProgress,seamDirection,seamX,seamY);
+        frame.scale.set(rememberedSize.x,rememberedSize.y,1);
+        frame.position.set(openOrigin.x,openOrigin.y-slide*(heightAtOpen*.5+h*.5+openOrigin.y+24),0);
+        if(shut){
+          if(!peeling)frame.rotation.set(-.035-pointerY*.065,-.075+pointerX*.10,.025);
+          const read=k=>parseFloat(wrapper.style.getPropertyValue(k))||0;
+          const follow=peeling?1:settle;
+          seamX=lerp(seamX,peeling?read('--seam-x')/frame.scale.x:0,follow);
+          seamY=lerp(seamY,peeling?-read('--seam-y')/frame.scale.y:0,follow);
+          peelProgress=lerp(peelProgress,peeling?clamp(read('--tear'),0,1):0,follow);
+          if(peelProgress<.001)peelProgress=0;
+        }else{
+          const straighten=1-smooth(elapsed/220);
+          frame.rotation.set(releaseTilt.x*straighten,releaseTilt.y*straighten,releaseTilt.z*straighten);
+        }
+        seam.position.set(0,wrapH/2-seamH/2,7);
+        seam.visible=shut||elapsed<140;
+        if(shut)peelFoil(sealedStrip,peelProgress,seamX,seamY);
+        else if(elapsed<650){
+          // Finish the remaining tear before launching the same curled strip.
+          const finish=ease(elapsed/140);
+          peelFoil(sealedStrip,lerp(releaseProgress,1,finish),lerp(seamX,-wrapW*.88,finish),lerp(seamY,18,finish));
+          if(elapsed>=140&&!releaseShape){
+            sealedStrip.updateWorldMatrix(true,false);
+            sealedStrip.matrixWorld.decompose(releasePosition,releaseRotation,releaseScale);
+            // If a frame was skipped, release at the original mouth, not at
+            // the later position of the already falling wrapper.
+            releasePosition.y+=openOrigin.y-frame.position.y;
+            releaseShape=sealedStrip.geometry.attributes.position.array.slice();
+          }
+          if(elapsed>=140){
+            tearTrace.visible=false;
+            tearTip.visible=elapsed<265;
+            tearTip.material.opacity=1-smooth((elapsed-140)/125);
+            tearTip.scale.setScalar(52);
+          }
+        }
       }
-      if(now-detachedAt<865){
-        const f=(now-detachedAt)/865,dir=lastSeamX<0?-1:1;
+      if(shut)releaseShape=null;
+      if(releaseShape&&elapsed>=140&&elapsed<650){
+        const f=(elapsed-140)/510;
         film.visible=true;
-        const impulse=Math.min(1,Math.abs(lastSeamX)/59),travel=(70+116*impulse)*f;
-        film.position.set(releasePosition.x+dir*travel,releasePosition.y+(120+lastSeamY*1.3)*f-360*f*f,releasePosition.z+62*Math.sin(f*Math.PI*.86));
-        film.scale.copy(releaseScale);film.scale.multiplyScalar(lerp(1,.62,f));
-        releaseEuler.set(f*4.2,dir*f*-2.15,dir*f*3.2);
+        film.position.set(releasePosition.x-(w*.6+100)*f,releasePosition.y+110*f-260*f*f,releasePosition.z+50*f);
+        film.scale.copy(releaseScale);
+        releaseEuler.set(f*3.2,f*1.7,-f*2.1);
         releaseSpin.setFromEuler(releaseEuler);film.quaternion.copy(releaseRotation).multiply(releaseSpin);
         bend(tornStrip,Math.sin(f*Math.PI)*.9,1);
-        if(releaseShape&&f<.26){
-          const pos=tornStrip.geometry.attributes.position;
-          const blend=ease(f/.26);
-          for(let j=0;j<pos.array.length;j++)pos.array[j]=lerp(releaseShape[j],pos.array[j],blend);
-          pos.needsUpdate=true;tornStrip.geometry.computeVertexNormals();
-        }
-        tearTip.visible=f<.18;
-        if(tearTip.visible){tearTip.position.set(-dir*wrapW*.48,wrapH*.5-seamH,7);tearTip.scale.setScalar(27);tearTip.material.opacity=1-f/.18;}
-      }
-      if(torn&&(!frame.visible||now-detachedAt>=899)){
-        discard.visible=true;
-        discard.position.set(-w*.34,h*.27,13);discard.scale.set(.49,.25,1);discard.rotation.set(.05,-.20,.33);
+        const pos=tornStrip.geometry.attributes.position,blend=smooth(f/.76);
+        for(let j=0;j<pos.array.length;j++)pos.array[j]=lerp(releaseShape[j],pos.array[j],blend);
+        pos.needsUpdate=true;tornStrip.geometry.computeVertexNormals();
       }
       let turning=false;
       if(index>=0){
-        const rect=localRect(deck), inFlight=now-firstSeen<710;
-        const t=ease((now-firstSeen-24)/655);
+        const rect=localRect(deck);
         const drop=parseFloat(deck.style.getPropertyValue('--pull'))||0;
         lastPull=lerp(lastPull,drop,commit?perFrame(.58):dragging?perFrame(.79):settle);
         if(!dragging&&!commit&&lastPull<.25)lastPull=0;
         plateClip.constant=(dragging||commit||lastPull>1)?-rect.y+rect.height*.5+1:99999;
         const sx=rect.offsetW/cardW,sy=rect.offsetH/cardH;
-        const cardRoots=[current,next,...stack];
-        for(const item of cardRoots)item.base.scale.set(sx,sy,1);
-        // The next card stays rigid below the current card on a separate plane.
-        // Panels remain above the deck's lower clip, never over the CTA.
-        for(let i=0;i<stack.length;i++){
-          const s=stack[i].base;s.visible=index<storyData.length-1&&!inFlight;
-          stack[i].front.material=cardBackMat;
-          s.position.set(rect.x+3.2*(i+1),rect.y-2*(i+1),-19-3*i);
-          s.rotation.set(-pointerY*.025,pointerX*.034,-.015*(i+1));
-        }
-        next.base.visible=(lastPull>1||dragging||commit)&&index<storyData.length-1;
-        next.front.material=frontMaterials[index+1]||frontMissing;next.foil.visible=storyData[index+1]?.tone==='rose';
-        next.base.position.set(rect.x,rect.y,-12);
-        next.base.rotation.set(-pointerY*.038,pointerX*.04,0);
-        current.front.material=frontMaterials[index]||frontMissing;current.foil.visible=storyData[index]?.tone==='rose';
         const flipped=active.classList.contains('flipped');
         const target=flipped?Math.PI:0;
         turn=lerp(turn,target,1-Math.exp(-dt*13));turning=Math.abs(turn-target)>.003;
-        const arrival=inFlight?t:1;
-        const cx=inFlight?lerp(openOrigin.x,rect.x,t):rect.x;
-        // The card begins entirely behind the opaque foil lip and only clears it
-        // as it lifts. The wrapper stays in front until the lateral discard.
-        const cy=inFlight?lerp(openOrigin.y-48,rect.y,t)+Math.sin(t*Math.PI)*30:rect.y;
-        current.base.position.set(cx,cy-lastPull,lerp(-24,28,arrival));
-        current.base.scale.set(sx*lerp(.90,1,arrival),sy*lerp(.9,1,arrival),1);
-        current.base.rotation.set(-pointerY*.125+lerp(.14,0,arrival),turn+pointerX*.17+lerp(-.16,0,arrival),lerp(.083,0,arrival)+pointerX*.015);
+        if(!turning)turn=target;
+        // Retract the deck during manual flips by the swept half-width. During
+        // peeks both faces share one normal, so the sliding planes cannot cross.
+        const tiltX=-pointerY*.062,tiltY=pointerX*.096;
+        const clearance=Math.abs(Math.sin(turn))*rect.offsetW*.52;
+        const depth=-12-clearance;
+        for(let i=0;i<stack.length;i++){
+          const s=stack[i].base;
+          s.visible=i<storyData.length-index-1&&!emerging;
+          stack[i].front.material=cardBackMat;
+          s.scale.set(sx,sy,1);s.position.set(rect.x+3.2*(i+1),rect.y-2*(i+1),depth-8-6*i);
+          s.rotation.set(tiltX,tiltY,-.012*(i+1));
+        }
+        next.base.visible=!emerging&&(lastPull>1||dragging||commit)&&index<storyData.length-1;
+        next.front.material=frontMaterials[index+1]||cardBackMat;
+        next.foil.visible=storyData[index+1]?.tone==='rose';
+        next.base.scale.set(sx,sy,1);next.base.position.set(rect.x,rect.y,depth);
+        next.base.rotation.set(tiltX,tiltY,0);
+        current.front.material=frontMaterials[index];current.foil.visible=storyData[index]?.tone==='rose';
+        // The back stays between the two skins, aligned with the pocket until
+        // the entire mouth has cleared its bottom. Only then can the card turn.
+        const lift=emerging?smooth(age/390):1;
+        const insideY=openOrigin.y-seamH*rememberedSize.y*.5;
+        const cy=lerp(insideY+rise*lift,rect.y,settleCard);
+        const angle=Math.PI*(1-rotate)+turn;
+        current.base.position.set(lerp(openOrigin.x,rect.x,settleCard),cy,0);
+        current.base.scale.set(lerp(insideWidth/cardW,sx,settleCard),lerp(insideWidth*1.4/cardH,sy,settleCard),1);
+        current.base.rotation.set(tiltX*settleCard,tiltY*settleCard,0);
+        current.base.translateY(-lastPull);
+        current.base.rotateY(angle);
+        const glint=Math.sin(rotate*Math.PI);
+        if(emerging&&glint>.05){
+          // A small glint follows the turning edge. Leave the printed face clear.
+          const edge=current.base.localToWorld(new T.Vector3(-cardW/2,cardH*.26,0));
+          rimGlow.visible=true;rimGlow.position.copy(edge);rimGlow.position.z+=3;
+          rimGlow.scale.setScalar(rect.offsetW*.42);rimGlow.material.opacity=glint*.84;
+        }
+        pocket.color.setHex(glint>.05?0xffd483:0xfff4d2);
+        pocket.intensity=32000+glint*125000;
+        foilGlint.opacity=.42+.18*Math.abs(pointerX);
+      }else{
+        pocket.color.setHex(0xfff4d2);pocket.intensity=32000+85000*peelProgress;
       }
       const object=cards.visible?current.base:frame;
       shadow.visible=frame.visible||cards.visible;
-      shadow.position.set(object.position.x+8,object.position.y-59,-53);
+      const span=cards.visible?cardW*object.scale.x:widthAtOpen;
+      shadow.scale.set(span/190,span/290,1);
+      shadow.position.set(object.position.x,object.position.y-span*.72,-53);
       renderer.render(scene,camera);
       projectSeam();
       canvas.dataset.state=state;canvas.dataset.story=index<0?'':String(index);canvas.dataset.peel=state==='sealed'?peelProgress.toFixed(3):'0';
@@ -486,8 +548,8 @@ function start(){
       const settleTail=Math.abs(targetX-pointerX)+Math.abs(targetY-pointerY)>.008;
       const settlingPull=index>=0&&Math.abs((parseFloat(deck.style.getPropertyValue('--pull'))||0)-lastPull)>.06;
       const settlingSeam=state==='sealed'&&!peeling&&peelProgress>.001;
-      if(now-phaseAt<570||now-detachedAt<950||settleTail||turning||settlingPull||settlingSeam)dirty();
-    }catch{disable();}
+      if(now-phaseAt<570||elapsed<650||emerging||settleTail||turning||settlingPull||settlingSeam)dirty();
+    }catch(error){console.warn('Using the static pack renderer',error);disable();}
   }
   dirty();
 }

@@ -1,6 +1,7 @@
 (() => {
-  const q=s=>document.querySelector(s), mode=new Set(['rip','shop','collection','profile','checkout']);
+  const q=s=>document.querySelector(s), mode=new Set(['rip','shop','collection','profile','checkout','tray','quantity']);
   let current=null, updating=false, lastScore=window.pawCampaign?.getSummary().points||0, awardTimer;
+  const shopTargets={tray:'#tray-title',quantity:'#pack-quantity'};
   const resolve=()=>{const tag=location.hash.slice(1).toLowerCase();return mode.has(tag)?tag:'shop';};
   let publicCampaign=null, publicRows=[], checkingBoard=false;
   function countdown(end){
@@ -37,7 +38,9 @@
   }
   function scores(){landing();const points=window.pawCampaign?.getSummary().points||0;q('#top-points strong').textContent=String(points);if(current==='rip'&&points>lastScore){const award=q('#rip-award');award.textContent='+'+(points-lastScore)+' discovery points';award.hidden=false;clearTimeout(awardTimer);awardTimer=setTimeout(()=>award.hidden=true,3500);}lastScore=points;}
   function render(route,scroll){
-    if(current===route)return;
+    const target=Object.hasOwn(shopTargets,route)?shopTargets[route]:null;
+    if(target)route='shop';
+    if(current===route&&!target){if(scroll&&route==='shop')window.scrollTo(0,0);return;}
     const old=current;current=route;
     document.body.dataset.screen=route;
     const isRip=route==='rip'||route==='collection';
@@ -49,7 +52,8 @@
     q('#menu-popover').open=false;
     if(route==='collection'){updating=true;try{q('#binder').click();}finally{updating=false;}}
     if(old==='collection'&&route==='rip'&&q('#recap-title').textContent==='My collection'){q('#recap').hidden=true;}
-    if(scroll&&route!=='collection')window.scrollTo(0,0);
+    if(target){const el=q(target);el.focus({preventScroll:true});el.scrollIntoView({block:'center'});}
+    else if(scroll&&route!=='collection')window.scrollTo(0,0);
     scores();
   }
   function go(route){if(!mode.has(route))return;if(resolve()!==route||!location.hash)history.pushState(null,'','#'+route);render(route,true);}
