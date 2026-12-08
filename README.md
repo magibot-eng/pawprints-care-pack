@@ -48,3 +48,7 @@ AWS CLI 2.43.5 installed the official `aws-amplify` v3 skill for Codex. The inst
 ## Pack generator and judging evidence
 
 See [competition and UX acceptance](docs/competition-validation.md) for the local Bedrock CLI/MCP tool, its limitations, and how to verify the judging criteria.
+
+## Reusable 3D asset
+
+The [foil pack source kit](assets/pawprints-pack/) includes an editable Blender/glTF model, separate peel strip, front/back textures, a UV template and instructions for recoloring or replacing the artwork. It contains no animal photographs from charity appeals.

@@ -1,14 +1,24 @@
 (() => {
   const q=s=>document.querySelector(s), MAX=12, key='pawprints-demo-packs-v1';
-  let inventory=[], selected=null, active=null, qty=1, noteTimer;
-  try { const saved=JSON.parse(localStorage.getItem(key)||'[]');const rows=Array.isArray(saved)?saved:saved?.inventory;if(Array.isArray(rows))inventory=rows.filter(x=>x&&typeof x.id==='string'&&typeof x.opened==='boolean').slice(-120);if(saved?.active&&typeof saved.active.id==='string'&&Number.isInteger(saved.active.page)&&saved.active.page>=-1&&saved.active.page<5&&inventory.some(x=>x.id===saved.active.id&&x.opened)){active={id:saved.active.id,page:saved.active.page};selected=active.id;} } catch {}
+  let inventory=[], selected=null, active=null, qty=1, noteTimer, draft=null, receipt=null, placing=false;
+  const validOrder=x=>x&&/^PP-[A-F0-9]{12}$/.test(x.ref)&&Number.isInteger(x.qty)&&x.qty>=1&&x.qty<=MAX;
+  const money=n=>'C$'+(n*5).toFixed(2);
+  const read=()=>JSON.parse(localStorage.getItem(key)||'null');
+  const state=(next={})=>({inventory,active,draft,receipt,...next});
+  const ref=()=>{let bytes=new Uint8Array(6);crypto.getRandomValues(bytes);return 'PP-'+Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()};
+  try { const saved=read()||[];if(validOrder(saved.draft)){draft=saved.draft;qty=draft.qty;}if(validOrder(saved.receipt))receipt=saved.receipt;const rows=Array.isArray(saved)?saved:saved?.inventory;if(Array.isArray(rows))inventory=rows.filter(x=>x&&typeof x.id==='string'&&typeof x.opened==='boolean');if(saved?.active&&typeof saved.active.id==='string'&&Number.isInteger(saved.active.page)&&saved.active.page>=-1&&saved.active.page<5&&inventory.some(x=>x.id===saved.active.id&&x.opened)){active={id:saved.active.id,page:saved.active.page};selected=active.id;} } catch {}
   const packArt=q('#pack').innerHTML;
   q('#shop-pack-visual').innerHTML='<div class="mini-wrapper preview-wrapper">'+packArt+'</div>';
-  const save=()=>{try{localStorage.setItem(key,JSON.stringify({inventory,active}))}catch{}};
+  q('#checkout-pack-visual').innerHTML='<div class="mini-wrapper">'+packArt+'</div>';
+  // Patch only the fields this interaction owns. A stale tab must never write
+  // its old inventory across a freshly confirmed order in another tab.
+  const latest=()=>{const old=read();return Array.isArray(old)?state({inventory:old}):old?state(old):state();};
+  const write=next=>localStorage.setItem(key,JSON.stringify(next));
+  function persist(patch){try{const next={...latest(),...patch};write(next);if(Array.isArray(next.inventory))inventory=next.inventory;return true}catch{return false}}
   function inform(text){q('#shop-feedback').textContent=text;clearTimeout(noteTimer);noteTimer=setTimeout(()=>q('#shop-feedback').textContent='',7000);}
   function inProgress(){return !!active||typeof page==='number'&&page>=0&&!(typeof stories!=='undefined'&&page===stories.length-1&&q('#recap')&&!q('#recap').hidden);}
   const campaignOpen=()=>!window.pawCampaign||window.pawCampaign.isOpen();
-  function applyPhase(){const open=campaignOpen();q('#purchase-packs button[type=submit]').disabled=!open;q('#purchase-packs button[type=submit]').textContent=open?'Purchase demo packs':'Campaign closed';q('#quantity-less').disabled=!open||qty<=1;q('#quantity-more').disabled=!open||qty>=MAX;q('#pack-quantity').disabled=!open;q('.shop-simulation').textContent=open?'Demo checkout · C$5 per pack · No charge':'The campaign has ended. You can still open packs from your tray.';}
+  function applyPhase(){const open=campaignOpen();q('#purchase-packs button[type=submit]').disabled=!open;q('#purchase-packs button[type=submit]').textContent=open?'Review order':'Campaign closed';q('#quantity-less').disabled=!open||qty<=1;q('#quantity-more').disabled=!open||qty>=MAX;q('#pack-quantity').disabled=!open;q('#place-order').disabled=!open||placing;q('.shop-simulation').textContent=open?'C$5 per pack':'The campaign has ended. You can still open packs from your tray.';}
   function updateQty(){q('#pack-quantity').value=String(qty);q('#purchase-total').textContent='C$'+(qty*5).toFixed(2);q('#quantity-less').disabled=qty<=1;q('#quantity-more').disabled=qty>=MAX;applyPhase();}
   function render(){
     const unopened=inventory.filter(x=>!x.opened);
@@ -29,17 +39,78 @@
   }
   q('#quantity-less').onclick=()=>{qty=Math.max(1,qty-1);updateQty();};q('#quantity-more').onclick=()=>{qty=Math.min(MAX,qty+1);updateQty();};
   q('#pack-quantity').onchange=e=>{qty=Math.max(1,Math.min(MAX,Math.floor(Number(e.target.value)||1)));updateQty();};
-  q('#purchase-packs').onsubmit=e=>{e.preventDefault();if(!campaignOpen()){applyPhase();inform('This campaign has ended. No packs were added.');return;}const nextNumber=inventory.reduce((a,x)=>Math.max(a,x.number||0),0)+1;for(let i=0;i<qty;i++)inventory.push({id:'demo-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),number:nextNumber+i,opened:false});save();render();inform(qty+(qty===1?' pack added':' packs added')+' to Your Tray. Pick one to open.');const tray=q('#pack-tray-items');const firstNew=tray.querySelectorAll('button')[inventory.filter(x=>!x.opened).length-qty];firstNew?.focus({preventScroll:true});tray.closest('aside')?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});};
+  function renderCheckout(message=''){
+    q('#order-review').hidden=!draft;q('#order-receipt').hidden=!!draft||!receipt;q('#checkout-empty').hidden=!!draft||!!receipt;
+    if(draft){
+      q('#checkout-qty').textContent=draft.qty+' '+(draft.qty===1?'pack':'packs');
+      q('#checkout-subtotal').textContent=q('#checkout-total').textContent=money(draft.qty);
+      q('#checkout-feedback').textContent=message||(!campaignOpen()?'This campaign has ended.':'');
+    } else if(receipt){
+      q('#order-reference').textContent=receipt.ref;q('#order-qty').textContent=receipt.qty+(receipt.qty===1?' pack':' packs');q('#order-total').textContent=money(receipt.qty);
+    }
+    applyPhase();
+  }
+  q('#purchase-packs').onsubmit=e=>{
+    e.preventDefault();if(!campaignOpen()){applyPhase();inform('This campaign has ended.');return;}
+    qty=Math.max(1,Math.min(MAX,Math.floor(Number(q('#pack-quantity').value)||1)));updateQty();
+    draft={ref:ref(),qty};if(!persist({draft})){draft=null;inform('Your browser couldn’t save this order.');return;}window.pawRoutes?.go('checkout');renderCheckout();
+  };
+  q('#checkout-cancel').onclick=()=>{if(placing)return;const ref=draft?.ref;draft=null;try{const saved=latest();if(saved.draft?.ref===ref)write({...saved,draft:null})}catch{}renderCheckout();window.pawRoutes?.go('shop');};
+  q('#place-order').onclick=async()=>{
+    if(placing||!draft)return;
+    if(!campaignOpen()){renderCheckout('This campaign has ended. No order was placed.');return;}
+    placing=true;q('#place-order').disabled=true;let note='';
+    try{
+      const choice={...draft};
+      const commit=()=>{
+        if(!campaignOpen())return 'This campaign has ended. No order was placed.';
+        const saved=read();
+        let current=Array.isArray(saved)?saved:Array.isArray(saved?.inventory)?saved.inventory:inventory;
+        if(saved?.receipt?.ref===choice.ref||current.some(x=>x.id?.startsWith(choice.ref+'-'))){
+          inventory=current;active=saved?.active||null;receipt=choice;draft=null;return '';
+        }
+        if(saved&&!Array.isArray(saved)&&saved.draft?.ref!==choice.ref)return 'This order changed in another tab. Return to the Pack Shop to review it again.';
+        const latestActive=saved&&!Array.isArray(saved)?saved.active:active;
+        const first=current.reduce((n,x)=>Math.max(n,x.number||0),0)+1;
+        const added=Array.from({length:choice.qty},(_,i)=>({id:choice.ref+'-'+(i+1),number:first+i,opened:false}));
+        current=[...current,...added];
+        localStorage.setItem(key,JSON.stringify(state({inventory:current,active:latestActive,receipt:choice,draft:null})));
+        inventory=current;active=latestActive;receipt=choice;draft=null;
+        return '';
+      };
+      note=navigator.locks?.request?await navigator.locks.request(key,commit):commit();
+      render();
+    }catch{note='Your browser couldn’t save the order. No packs were added.';}
+    finally{placing=false;renderCheckout(note);if(!note)q('#order-tray-link').focus({preventScroll:true});}
+  };
   q('.stage').classList.toggle('shop-empty',!active);
   window.pawShop={
+    renderCheckout, renderTray:render,
     canOpen:()=>!!inventory.find(x=>x.id===selected&&!x.opened),
-    consumeSelected:()=>{const item=inventory.find(x=>x.id===selected&&!x.opened);if(!item){inform('Select a pack from your tray first.');return false;}item.opened=true;active={id:item.id,page:-1};save();render();return true;},
+    consumeSelected:()=>{let saved;try{saved=latest()}catch{return false}
+      const item=saved.inventory.find(x=>x.id===selected&&!x.opened);
+      if(!item||saved.active){inform(saved.active?'Finish the pack already open in your tray.':'Select a pack from your tray first.');return false;}
+      const nextInventory=saved.inventory.map(x=>x.id===item.id?{...x,opened:true}:x), nextActive={id:item.id,page:-1};
+      try{write({...saved,inventory:nextInventory,active:nextActive})}catch{inform('This pack could not be saved.');return false}
+      inventory=nextInventory;active=nextActive;render();return true;},
     selectNext:()=>{if(inProgress()){inform('Finish this pack first.');return;}const next=inventory.find(x=>!x.opened);if(next){select(next.id);return;}selected=null;window.pawResetPack?.();q('.stage').classList.add('shop-empty');inform('Your tray is empty. Add more demo packs to continue.');window.pawRoutes?.go('shop');q('#pack-quantity').focus();},
     currentProgress:()=>active?{...active}:null,
-    recordProgress:index=>{if(active&&Number.isInteger(index)&&index>=0&&index<5){active.page=index;save();}},
-    finishPack:()=>{active=null;selected=null;save();render();},
+    recordProgress:index=>{if(active&&Number.isInteger(index)&&index>=0&&index<5){try{const saved=latest();if(saved.active?.id!==active.id)return;active={...active,page:Math.max(saved.active.page,index)};write({...saved,active});}catch{}}},
+    finishPack:()=>{try{const saved=latest();if(saved.active?.id===active?.id){write({...saved,active:null});inventory=saved.inventory;}}catch{}active=null;selected=null;render();},
     remaining:()=>inventory.filter(x=>!x.opened).length,
     showPractice:()=>{selected=null;q('.stage').classList.remove('shop-empty');q('.stage').classList.add('pack-staged');},
   };
-  updateQty();render();setInterval(applyPhase,60000);
+  window.addEventListener('storage',event=>{
+    if(event.key!==key || placing)return;
+    try{
+      const next=read(), rows=Array.isArray(next)?next:next?.inventory;
+      if(!Array.isArray(rows))return;
+      inventory=rows.filter(x=>x&&typeof x.id==='string'&&typeof x.opened==='boolean');
+      const ownRef=draft?.ref;
+      if(ownRef&&next.receipt?.ref===ownRef){receipt=next.receipt;draft=null;}
+      render();
+      if(!q('#checkout-view').hidden)renderCheckout();
+    }catch{}
+  });
+  updateQty();render();setInterval(()=>{applyPhase();if(!q('#checkout-view').hidden&&!campaignOpen())renderCheckout();},60000);
 })();

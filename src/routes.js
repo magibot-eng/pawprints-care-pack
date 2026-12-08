@@ -1,14 +1,49 @@
 (() => {
-  const q=s=>document.querySelector(s), mode=new Set(['rip','shop','collection','profile']);
+  const q=s=>document.querySelector(s), mode=new Set(['rip','shop','collection','profile','checkout']);
   let current=null, updating=false, lastScore=window.pawCampaign?.getSummary().points||0, awardTimer;
-  const resolve=()=>{const tag=location.hash.slice(1).toLowerCase();return mode.has(tag)?tag:'rip';};
-  function scores(){const points=window.pawCampaign?.getSummary().points||0;q('#top-points strong').textContent=String(points);if(current==='rip'&&points>lastScore){const award=q('#rip-award');award.textContent='+'+(points-lastScore)+' discovery points';award.hidden=false;clearTimeout(awardTimer);awardTimer=setTimeout(()=>award.hidden=true,3500);}lastScore=points;}
+  const resolve=()=>{const tag=location.hash.slice(1).toLowerCase();return mode.has(tag)?tag:'shop';};
+  let publicCampaign=null, publicRows=[], checkingBoard=false;
+  function countdown(end){
+    const time=Date.parse(end)-Date.now();
+    if(!Number.isFinite(time))return '';
+    if(time<=0)return 'Campaign closed';
+    const hours=Math.floor(time/3600000), minutes=Math.floor(time/60000)%60;
+    return hours>=24?Math.floor(hours/24)+'d '+hours%24+'h remaining':hours>0?hours+'h '+minutes+'m remaining':Math.max(1,minutes)+'m remaining';
+  }
+  function landing(){
+    const stageStatus=q('#campaign .campaign-status');
+    q('#landing-time').textContent=(publicCampaign&&countdown(publicCampaign.ends_at))||stageStatus?.textContent||'Campaign dates unavailable';
+    q('#landing-local-points').textContent=String(window.pawCampaign?.getSummary().points||0);
+    const dst=q('#landing-board'), sig=JSON.stringify(publicRows);
+    if(dst.dataset.signature===sig)return;dst.dataset.signature=sig;
+    if(!publicRows.length){dst.replaceChildren(Object.assign(document.createElement('p'),{textContent:'No public standings yet.'}));return;}
+    const list=document.createElement('ol');
+    for(const [i,row] of publicRows.entries()){const item=document.createElement('li');for(const part of [i+1,row.pseudonym,row.score+' pts'])item.append(Object.assign(document.createElement('span'),{textContent:String(part)}));list.append(item);}
+    dst.replaceChildren(list);
+  }
+  async function fetchPublicBoard(){
+    const client=window.pawprintsBackend;
+    if(!client||checkingBoard)return;checkingBoard=true;
+    try{
+      const now=new Date().toISOString(), list=await client.from('campaigns').select('id,ends_at').eq('published',true).lte('starts_at',now).gt('ends_at',now).order('starts_at',{ascending:false}).limit(1);
+      if(list?.error)return;
+      const campaign=Array.isArray(list?.data)?list.data[0]:null;
+      if(!campaign){publicCampaign=null;publicRows=[];return;}
+      if(publicCampaign?.id!==campaign.id)publicRows=[];
+      publicCampaign=campaign;
+      const answer=await client.from('campaign_standings').select('pseudonym,score').eq('campaign_id',campaign.id).order('score',{ascending:false}).order('public_entry_id',{ascending:true}).limit(5);
+      if(!answer?.error&&Array.isArray(answer?.data))publicRows=answer.data.filter(x=>typeof x.pseudonym==='string'&&Number.isSafeInteger(x.score)&&x.score>=0).slice(0,5);
+    }catch{}finally{checkingBoard=false;landing();}
+  }
+  function scores(){landing();const points=window.pawCampaign?.getSummary().points||0;q('#top-points strong').textContent=String(points);if(current==='rip'&&points>lastScore){const award=q('#rip-award');award.textContent='+'+(points-lastScore)+' discovery points';award.hidden=false;clearTimeout(awardTimer);awardTimer=setTimeout(()=>award.hidden=true,3500);}lastScore=points;}
   function render(route,scroll){
     if(current===route)return;
     const old=current;current=route;
     document.body.dataset.screen=route;
     const isRip=route==='rip'||route==='collection';
-    q('#rip-view').hidden=!isRip;q('#shop-view').hidden=route!=='shop';q('#profile-view').hidden=route!=='profile';
+    q('#rip-view').hidden=!isRip;q('#shop-view').hidden=route!=='shop';q('#profile-view').hidden=route!=='profile';q('#checkout-view').hidden=route!=='checkout';
+    if(route==='checkout')window.pawShop?.renderCheckout();
+    if(route==='checkout'&&!q('#order-review').hidden)q('#checkout-heading')?.focus({preventScroll:true});if(route==='shop')window.pawShop?.renderTray();
     document.querySelectorAll('[data-screen]').forEach(el=>el.dataset.screen===route?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));
     route==='collection'?q('#binder').setAttribute('aria-current','page'):q('#binder').removeAttribute('aria-current');
     q('#menu-popover').open=false;
@@ -24,5 +59,9 @@
   document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&mode.has(a.hash.slice(1))&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();go(a.hash.slice(1));}else if(!e.target.closest('#menu-popover'))q('#menu-popover').open=false;});
   window.addEventListener('hashchange',()=>render(resolve(),true));window.addEventListener('popstate',()=>render(resolve(),true));
   const campaign=q('#campaign');if(campaign)new MutationObserver(scores).observe(campaign,{childList:true,subtree:true,characterData:true});
+  window.addEventListener('paw:backend-ready',fetchPublicBoard);
+  window.addEventListener('load',fetchPublicBoard,{once:true});
+  setInterval(()=>{landing();fetchPublicBoard();},60000);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&q('#menu-popover').open){q('#menu-popover').open=false;q('#menu-popover summary').focus();}});
   render(resolve(),false);
 })();

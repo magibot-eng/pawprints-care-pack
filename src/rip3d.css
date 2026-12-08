@@ -1,0 +1,23 @@
+.rip3d-canvas{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;display:block}
+.stage[data-rip3d=ready] #pack,
+.stage[data-rip3d=ready] #deck .peek-card,
+.stage[data-rip3d=ready] #deck .deck-back,
+.stage[data-rip3d=ready] #deck .active-card .rotator,
+.stage[data-rip3d=ready] #deck .spark{opacity:0!important}
+.stage[data-rip3d=ready] #deck>.active-card:focus-visible{outline:2px solid #8b481a;outline-offset:3px}
+.stage[data-rip3d=ready] #action,.stage[data-rip3d=ready] #flip,.stage[data-rip3d=ready] #practice-pack,.stage[data-rip3d=ready] #hint{position:relative;z-index:2}
+@media(prefers-reduced-motion:reduce){.stage .rip3d-canvas{display:none}}
+.stage>#rip-3d{z-index:0}
+@media(min-width:900px) and (min-height:620px){
+  #rip-view .stage[data-rip3d=ready] #pack:not(.torn){width:228px;height:334px}
+  #rip-view .stage[data-rip3d=ready] #deck{width:214px;height:300px}
+}
+.rip3d-seam-sensor{position:absolute;z-index:1;pointer-events:auto;touch-action:none;cursor:grab}
+.stage:not([data-rip3d=ready]) .rip3d-seam-sensor{display:none!important}
+.rip3d-seam-cue{position:absolute;transform:translateY(-50%);z-index:2;pointer-events:none;width:41px;height:23px;display:grid;place-items:center;border-radius:20px;color:#fef2d6;background:#244536;border:1px solid #f0c576}
+.rip3d-seam-cue::before{content:"";position:absolute;left:-9px;top:calc(50% - 3px);width:6px;height:6px;border:1px solid #fff0bd;border-radius:50%;background:#bb6a20;box-shadow:0 0 0 0 #f9bd65;animation:peel-spot 1.6s ease-out infinite}
+@keyframes peel-spot{0%,20%{box-shadow:0 0 0 0 #f9bd65b3}74%,100%{box-shadow:0 0 0 6px #f9bd6500}}
+.stage:not([data-rip3d=ready]) #pack:not(.torn):not(.opening) .seal::before{content:"›";display:grid;place-items:center;position:absolute;right:5px;top:50%;transform:translateY(-50%);width:17px;height:17px;background:#294936;color:#fff5d5;border:1px solid #f7d18c;border-radius:50%;font:700 14px/1 system-ui;z-index:1}
+@media(prefers-reduced-motion:reduce){.rip3d-seam-cue::before{animation:none}}
+
+.stage[data-rip3d=ready] #pack{pointer-events:none}

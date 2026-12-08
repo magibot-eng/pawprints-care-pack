@@ -35,3 +35,18 @@
 .stage.shop-empty.practice-offer #hint{display:block!important;text-align:center;padding:0 12px}
 #deck.dragging .active-card{mask-image:linear-gradient(to bottom,#000 calc(100% - var(--pull) - 5px),transparent calc(100% - var(--pull)))}
 .stage.late-held:after{content:'HELD PACK · NO CAMPAIGN POINTS';font-size:9px;font-weight:800;letter-spacing:.14em;color:#385d44;position:absolute;right:25px;top:25px}
+
+/* The opening is the hero, not an illustration inside a panel. Scale the real
+   interaction boxes with the viewport; the WebGL objects use those same boxes. */
+body[data-screen=rip] #pack:not(.torn){width:clamp(216px,23vw,303px);height:auto;aspect-ratio:197/289}
+body[data-screen=rip] #pack:not(.torn) svg{width:73%;margin-top:7%}
+body[data-screen=rip] #pack:not(.torn) .wrapper-title{font-size:clamp(27px,3.2vw,40px)}
+body[data-screen=rip] #deck{width:clamp(209px,21vw,284px);height:auto;aspect-ratio:186/260}
+@media(max-width:500px){
+ body[data-screen=rip] #pack:not(.torn){width:clamp(210px,61vw,244px)}
+ body[data-screen=rip] #deck{width:clamp(207px,59vw,232px)}
+}
+@media(max-height:680px){
+ body[data-screen=rip] #pack:not(.torn){width:min(265px,40svh)}
+ body[data-screen=rip] #deck{width:min(250px,38svh)}
+}

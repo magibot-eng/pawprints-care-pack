@@ -1,4 +1,4 @@
-import {mkdirSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {mkdirSync,readFileSync,writeFileSync,rmSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 const photoMode=process.argv.includes('--private-photos'), out=resolve(photoMode?'private-review':'dist');
 const data=JSON.parse(readFileSync('data/appeals.json','utf8'));
@@ -18,9 +18,20 @@ for(const row of data.rows){
 }
 let html=readFileSync('src/template.html','utf8')
  .replace('__DATA__',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
- .replace('__STYLE__',()=>['style','shop','account','routes'].map(n=>readFileSync('src/'+n+'.css','utf8')).join('\n'))
+ .replace('__STYLE__',()=>['style','shop','account','routes','rip3d'].filter(n=>existsSync('src/'+n+'.css')).map(n=>readFileSync('src/'+n+'.css','utf8')).join('\n'))
  .replace('__APP__',()=>['app','campaign','shop','account','routes'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
 mkdirSync(out,{recursive:true});
+if (existsSync('src/rip3d.mjs')) {
+  const {build}=await import('esbuild');
+  const renderer=await build({entryPoints:['src/rip3d.mjs'],bundle:true,platform:'browser',target:['es2020'],format:'iife',minify:true,write:false,legalComments:'inline'});
+  if(photoMode){
+    const js=renderer.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
+    html=html.replace('</body>',()=>'<script>'+js+'</script></body>');
+  } else {
+    writeFileSync(out+'/rip3d.js',renderer.outputFiles[0].text);
+    html=html.replace('</body>','<script defer src="./rip3d.js"></script></body>');
+  }
+}
 const backendUrl=process.env.AMPLIFY_BACKEND_URL;
 const publicKey=process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
 const accountPath=out+'/account-bootstrap.js';

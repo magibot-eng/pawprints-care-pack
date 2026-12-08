@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 128" width="1024" height="128">
+<defs>
+ <linearGradient id="forest" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#28594A"/><stop offset=".58" stop-color="#153E34"/><stop offset="1" stop-color="#0C2823"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#F5D99E"/><stop offset=".45" stop-color="#DCAB63"/><stop offset="1" stop-color="#F5D99E"/></linearGradient>
+ <pattern id="grain" width="17" height="17" patternUnits="userSpaceOnUse" patternTransform="rotate(34)"><path d="M2 0v17 M8 0v17" stroke="#FFF0D1" stroke-opacity=".09" stroke-width="1"/></pattern>
+ </defs><rect width="1024" height="128" fill="url(#gold)"/><path d="M0 12h1024M0 116h1024" stroke="#153E34" opacity=".5" stroke-width="3"/><text x="512" y="83" fill="#0C2823" font-family="DejaVu Sans, sans-serif" font-size="45" text-anchor="middle" letter-spacing="9">‹    PEEL TO OPEN    ›</text>
+</svg>

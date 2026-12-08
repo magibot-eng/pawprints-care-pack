@@ -14,6 +14,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install locked build dependencies
+        run: npm ci --ignore-scripts
       - name: Fetch public case metadata, not photographs
         run: python3 tools/sync.py
       - name: Check static build
