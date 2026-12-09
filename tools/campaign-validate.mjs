@@ -26,6 +26,17 @@ function timestamp(v){
   !Number.isFinite(Date.parse(v)))fail('Expected an ISO timestamp with timezone');
  return new Date(v).toISOString();
 }
+export function validateDonationLink(value,donationOrigin){
+ if(value===null){
+   if(donationOrigin)fail('No donation URL was provided for the approved origin');
+   return null;
+ }
+ if(!donationOrigin)fail('A separately operator-approved donation origin is required');
+ const allowed=url(donationOrigin,'donation origin',true);
+ const donate=url(value,'donation URL');
+ if(donate.origin!==allowed.origin)fail('Donation URL does not match the approved recipient origin');
+ return donate.href;
+}
 export function validateCampaign(raw,{donationOrigin}={}){
  shape(raw,manifestKeys,'campaign');
  if(raw.schema!=='pawprints.campaign.v1')fail('Unexpected campaign schema');
@@ -34,14 +45,7 @@ export function validateCampaign(raw,{donationOrigin}={}){
  if(days<7||days>14)fail('Campaign must last between seven and fourteen days');
  if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,79}$/.test(raw.id)||typeof raw.id!=='string')fail('Invalid campaign id');
  if(!Array.isArray(raw.rows)||raw.rows.length<5||raw.rows.length>200)fail('Campaign needs 5–200 reviewed stories');
- let donationUrl=null;
- if(raw.donationUrl!==null){
-   if(!donationOrigin)fail('A separately operator-approved donation origin is required');
-   const allowed=url(donationOrigin,'donation origin',true);
-   const donate=url(raw.donationUrl,'donation URL');
-   if(donate.origin!==allowed.origin)fail('Donation URL does not match the approved recipient origin');
-   donationUrl=donate.href;
- } else if(donationOrigin)fail('No donation URL was provided for the approved origin');
+ const donationUrl=validateDonationLink(raw.donationUrl,donationOrigin);
  const ids=new Set(), sources=new Set();
  const rows=raw.rows.map(row=>{
    shape(row,rowKeys,'row');

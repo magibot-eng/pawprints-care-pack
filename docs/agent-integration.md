@@ -49,6 +49,10 @@ Use the MCP prompt picker entry **prepare_charity_pack** if your client supports
 - `generate_charity_pack` uses the inspected evidence only, batches up to five pages per Bedrock call, and returns an unpublished draft. Repeat successful calls use the cached result within that run. The server may decline a site that returns too few usable stories. Its approval model applies before running the tool, not after a charge.
 - `plan_charity_pack_review` returns the exact UTF-8 draft JSON, digest, and human-review steps. It does not approve candidates, save an archive, emit payment links, or write to the filesystem. Save privately, then use the [operator CLI](../backend/operator/README.md) to review and export an offline artifact. That artifact is not authorization to deploy. The [Amplify handoff](bedrock-integration.md) explains the backend handoff; the [charity deployment guide](charity-deploy.md) covers V4 and the portable campaign manifest.
 
+## Optional payment handoff
+
+The campaign MCP only drafts stories and evidence; it does not take donations. Ask the operator whether this project is demo-only, uses a charity’s existing checkout link, or will integrate Pledge or Benevity. Default to demo. For an existing checkout, request the charity-approved URL and origin. For a provider integration, use the [payment setup guide](payment-providers.md) and run its offline examples to validate the handoff. Do not request card data, create provider accounts, set up live payments, or tell a campaign creator a gift has settled based on generated output.
+
 ## Verify without AWS or network spend
 
 ```sh

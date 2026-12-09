@@ -1,0 +1,23 @@
+{
+  "provider": "benevity",
+  "currencyCode": "CAD",
+  "perCardCents": 100,
+  "cardCauses": {
+    "101": {
+      "causeCode": "EXAMPLE-EMERGENCY",
+      "name": "Example Emergency Care Fund"
+    },
+    "102": {
+      "causeCode": "EXAMPLE-RECOVERY",
+      "name": "Example Recovery Fund"
+    },
+    "103": {
+      "causeCode": "EXAMPLE-EMERGENCY",
+      "name": "Example Emergency Care Fund"
+    },
+    "104": {
+      "causeCode": "EXAMPLE-SHELTER",
+      "name": "Example Shelter Fund"
+    }
+  }
+}

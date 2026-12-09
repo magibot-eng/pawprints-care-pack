@@ -1,0 +1,5 @@
+{
+  "provider": "manual",
+  "donationUrl": "https://checkout.example.org/give",
+  "donationOrigin": "https://checkout.example.org"
+}
