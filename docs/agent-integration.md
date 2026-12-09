@@ -56,3 +56,7 @@ python3 -B -m unittest -v packgen.test_generator packgen.test_mcp
 ```
 
 This starts a fixture MCP process over real stdio pipes. With the official `mcp` Python SDK installed in the test environment, it also runs an SDK client through initialization, tool and prompt discovery, inspection, draft and handoff. Neither fixture flow fetches a website or calls Bedrock. This MCP is not the native Amplify Bedrock runtime integration and does not need one to consume published campaigns. See the [MCP stdio documentation](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) and [official MCP Python SDK](https://py.sdk.modelcontextprotocol.io/).
+
+### TLS troubleshooting
+
+If inspection cannot connect to an otherwise reachable listing, check the certificate trust store used by your Python executable. Some macOS Python.org installs do not have their certificate bundle set up. Install the recommended certificates for your Python distribution or set `SSL_CERT_FILE` to a trusted installed CA bundle (on macOS, `/etc/ssl/cert.pem` if present). Add that same variable to your MCP subprocess environment if needed. Do not disable TLS verification or use an untrusted proxy to bypass a certificate error.
