@@ -40,6 +40,7 @@ mkdirSync(join(out,'migrations'));
 const expected=[
   ['backend/campaign-schema.sql','20261208213000_pawprints_campaign_accounts.sql','859d8ff3451e1c8db41ab84893b8150b1044f1cffab3910c181ea15f754d1512'],
   ['backend/pack-editions-v2.sql','20261209000000_pawprints_pack_editions_v2.sql','16cedd9c5099c748617d56beb3e45019254711ba1920ab28429d837b84c0b617'],
+  ['backend/pack-duplicates-v3.sql','20261209001000_pawprints_pack_duplicates_v3.sql','a9d1a6fb3c072020fc9537faf715f616d6aa32ea71e67733aa0192d41c428a60'],
 ];
 const migrations=expected.map(([source,migration,wanted])=>{
   const sql=readFileSync(join(out,source));

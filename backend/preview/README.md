@@ -19,7 +19,16 @@ npm run build
 cat preview-stage.json
 ```
 
-The packager uses the committed archive, not the live working tree or private review files. It copies the tested SQL into a real `migrations/` folder, gives it a fixed first-migration identity and checksum, and writes a preview config while preserving frontend build settings. It does not change the main checkout, contact AWS, seed users or create resources. Review the built signed-out HTML; do not use `--prebuilt` for this backend bootstrap because the application needs Amplify's build-time backend URL/key when compiling the account SDK.
+The packager uses the committed archive, not the live working tree or private review files. It copies the tested SQL into a real `migrations/` folder, pins each append-only migration's identity and SHA-256, and writes a preview config while preserving frontend build settings. It does not change the main checkout, contact AWS, seed users or create resources. Review the built signed-out HTML; do not use `--prebuilt` for this backend bootstrap because the application needs Amplify's build-time backend URL/key when compiling the account SDK.
+
+The staged migration order is accounts (V1), nine-case sealed packs (V2), and five independently sampled slots with replacement (V3). Existing V1/V2 migration bytes and IDs are unchanged. V3 preserves existing sealed slot outcomes and first-collection provenance. New packs permit repeat appeals; each slot carries an illustrative C$1 share, and repeat cards earn no additional points. No money is collected or allocated by the demo.
+
+Run the package and duplicate-slot tests locally before review:
+
+```sh
+PGLITE_MODULE=<path-to-installed-pglite-module> node backend/preview/test-stage-v2.mjs
+PGLITE_MODULE=<path-to-installed-pglite-module> node backend/test-pack-duplicates-v3.mjs
+```
 
 ## Verify target before activating
 
@@ -61,7 +70,7 @@ Do not paste live key output in chat or source control. The publishable key may 
 First verify the target **preview** branch and absence of an overlapping campaign. Generate an explicit Vancouver start time and an approved local manifest, then inspect the SQL before doing any cloud write. Example (replace dates with the actual test window):
 
 ```sh
-node backend/make-campaign-seed.mjs 2027-01-04T09:00:00-08:00 10 "The Care Pack QA" data/appeals.json > /tmp/pawprints-reviewed-seed.sql
+node backend/make-pack-edition-v2-seed.mjs 2027-01-04T09:00:00-08:00 10 "The Care Pack QA" data/care-pack-edition.json > /tmp/pawprints-reviewed-seed.sql
 aws amplifygen3 backend seed --app "$APP" --env preview --deployment-id "$DEPLOYMENT_ID" \
   --file /tmp/pawprints-reviewed-seed.sql --profile "$PROFILE" --region "$REGION"
 ```
@@ -71,8 +80,8 @@ The seed is not migration code; reusing it may hit a duplicate/overlap guard. Do
 ## Acceptance proof
 
 1. Open live preview signed out. Verify full shop/reveal/story/split/recap and donation-link flow with no login gate and no personal info displayed.
-2. Use a QA account with OTP and your own verified email. Save five cards, reload a clean browser and sign in again; the same collection and points appear.
-3. A duplicate open yields zero `points_awarded_this_call`. A second account cannot read the first account's profile or collection. The leaderboard contains only people opting in and retracts their visible row immediately on opt-out.
+2. Use a QA account with OTP and your own verified email. Order a demo pack, then reveal its five sealed slots. Reload a clean browser and sign in again; the same slots, collection, and points appear.
+3. Replayed orders keep their original pack IDs. Replaying a reveal or drawing an already collected card yields zero `points_awarded_this_call`. Two slots with the same appeal count as C$2 in the illustrative split, not two collection rewards. A second account cannot read the first account's profile or collection. The leaderboard contains only people opting in and retracts their visible row immediately on opt-out.
 4. Verify expired campaign rejects a new opening, while saved collection remains readable.
 5. Record the Basic plan, command output/actual URLs, migration/result checks and interactive QA. Never represent local PGlite role tests as live AWS account tests.
 
