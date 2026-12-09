@@ -1,6 +1,6 @@
 # Pawprints preview release and rollback
 
-The public test environment is [Amplify preview](https://preview-nfru--pawprints-aws.amplify.app). The source repository is public; the owner-only photo playtest is separate. Never put private photo bytes, raw source credentials, operational secrets, or QA passwords into Git or a public build.
+The public test environment is [Amplify preview](https://preview-nfru--pawprints-aws.amplify.app). The source repository is public. The authorized hackathon preview uses the nine original case photographs; the owner-only playtest is separate. Never put the photo bytes, raw source credentials, operational secrets, or QA passwords into Git. Do not reuse this photo staging mode for production.
 
 ## What the December 8 preview demonstrates
 
@@ -11,7 +11,7 @@ The public test environment is [Amplify preview](https://preview-nfru--pawprints
 
 ## Verify before and after deploying
 
-1. Keep the active benchmark and previous successful deployment IDs in your release evidence. Build from a reviewed commit with `node backend/preview/stage.mjs <sha> <new-stage-dir> https://preview-nfru--pawprints-aws.amplify.app/`. Apply migrations only on preview and do not mutate historical migration files.
+1. Keep the active benchmark and previous successful deployment IDs in your release evidence. For the hackathon build, stage with `node backend/preview/stage.mjs <sha> <new-stage-dir> https://preview-nfru--pawprints-aws.amplify.app/ --hackathon-photos <absolute-dir-of-nine-reviewed-WebPs>`. This option fails if any photo is missing or the target is not the approved preview. Verify nine real photos, original excerpts, and the account bundle in the result. Do not overwrite the playtest with a photo-free build. Apply migrations only on preview and never alter earlier migration files.
 2. Run unit, duplicate pack, and account browser checks; deploy using the CLI with `--app pawprints-aws --env preview --region us-east-2` and the staged config. Check the exact URL from the deployment output. A successful Git push is not proof of a hosted release.
 3. On the actual preview, confirm the build and three migration states, check health and the published catalog, then run a signed-out flow plus cross-account checks using disposable accounts. Verify study data stays private and score listings opt-in.
 
