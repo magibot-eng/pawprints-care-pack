@@ -7,12 +7,25 @@
   const ref=()=>{let bytes=new Uint8Array(6);crypto.getRandomValues(bytes);return 'PP-'+Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()};
   const catalog=new Set(stories.map(row=>String(row.id)));
   q('#edition-count').textContent=String(catalog.size);
-  const complete=ids=>Array.isArray(ids)&&ids.length===5&&new Set(ids).size===5&&ids.every(id=>catalog.has(id));
-  function draw(){
-    const ids=(window.pawPackPool?window.pawPackPool.draw(stories):randomIds()).map(String);
-    if(!complete(ids))throw new Error('A pack needs five distinct catalog cases.');
-    return ids;
+  const complete=ids=>Array.isArray(ids)&&ids.length===5&&ids.every(id=>catalog.has(id));
+  // Five independent slots: when an appeal repeats, it receives another share.
+  const catalogIds=[...catalog];
+  function randomCase(){
+    const word=new Uint32Array(1), limit=2**32-(2**32%catalogIds.length);
+    do{crypto.getRandomValues(word);}while(word[0]>=limit);
+    return catalogIds[word[0]%catalogIds.length];
   }
+  function draw(){return Array.from({length:5},randomCase);}
+  const moneyHelp=q('#money-info');
+  function closeMoneyHelp(restore=false){
+    if(!moneyHelp.open)return;
+    moneyHelp.open=false;
+    if(restore)moneyHelp.querySelector('summary').focus();
+  }
+  document.addEventListener('click',event=>{if(!moneyHelp.contains(event.target))closeMoneyHelp();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&moneyHelp.open){event.preventDefault();closeMoneyHelp(true);}});
+  new MutationObserver(()=>{if(document.body.dataset.screen!=='shop')closeMoneyHelp();})
+    .observe(document.body,{attributes:true,attributeFilter:['data-screen']});
   const write=next=>localStorage.setItem(key,JSON.stringify(next));
   // Before randomized packs, these were the five cards in reveal order.
   // Keep a legacy reader on the same face, even when the catalog is reordered.
@@ -22,15 +35,15 @@
     if(complete(progress?.caseIds))return progress.caseIds.slice();
     const prior=Array.isArray(item.caseIds)?item.caseIds:progress?.caseIds;
     if(!Array.isArray(prior)&&!item.opened)return draw();
-    const used=new Set();
     const ids=Array.from({length:5},(_,i)=>{
       const id=String(prior?.[i]);
-      if(!catalog.has(id)||used.has(id))return null;
-      used.add(id);return id;
+      return catalog.has(id)?id:null;
     });
-    const candidates=item.opened?[...new Set([...original,...catalog])]:draw();
-    const spare=candidates.filter(id=>catalog.has(id)&&!used.has(id));
-    return ids.map(id=>id??spare.shift());
+    const used=new Set(ids);
+    const spare=[...new Set([...original,...catalog])].filter(id=>catalog.has(id)&&!used.has(id));
+    // Keep the known sequence, including repeats. Stable replacements are
+    // only for damaged legacy saves; current packs always persist all slots.
+    return ids.map(id=>id??(item.opened?spare.shift()||catalogIds[0]:randomCase()));
   }
   function read(){
     const raw=JSON.parse(localStorage.getItem(key)||'null');
@@ -47,6 +60,8 @@
       const caseIds=repair(item,progress);
       const number=Number.isSafeInteger(item.number)&&item.number>0?item.number:inventory.length+1;
       const normalized={...item,number,caseIds};
+      if(!item.opened||!Number.isInteger(item.pausedPage)||item.pausedPage< -1||item.pausedPage>4||!complete(item.caseIds))
+        delete normalized.pausedPage;
       inventory.push(normalized);
       if(progress){
         const pos=progress.page;
@@ -65,17 +80,252 @@
     if(JSON.stringify(raw)!==JSON.stringify(next))write(next);
     return next;
   }
-  try{
-    const saved=read();
-    if(saved){
-      if(validOrder(saved.draft)){draft=saved.draft;qty=draft.qty;}
-      if(validOrder(saved.receipt))receipt=saved.receipt;
-      inventory=saved.inventory;active=saved.active;
-      selected=active?.id||inventory.find(x=>x.id===saved.staged&&!x.opened)?.id||null;
-      const restored=inventory.find(x=>x.id===selected);
-      if(restored)window.pawSetPackDraw(restored.caseIds.slice(),restored.id);
+  /**
+   * @typedef {{id:string,revealed_count:number}} AccountPack
+   * @typedef {{ownerId:string,campaignId:string,version:2,canOrder:boolean,
+   * packs:AccountPack[],collection:Array<{source_case_id:string}>,points:number,
+   * placeOrder:(order:{quantity:number,requestId:string})=>Promise<object>,
+   * reveal:(request:{packId:string,position:number})=>Promise<object>}} PackAdapter
+   *
+   * The account layer owns authentication and transport. null means confirmed
+   * guest. Any other value without the V2 capability fails closed.
+   */
+  let cloud=null,scope=0,restoring=false,restoreFailed=false;
+  const uuid=id=>typeof id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+  const requireValue=ok=>{if(!ok)throw new Error('Invalid account pack response');};
+  const validCount=n=>Number.isInteger(n)&&n>=0&&n<=5;
+  const validDraft=d=>uuid(d?.ref)&&Number.isInteger(d.qty)&&d.qty>=1&&d.qty<=MAX;
+  const current=s=>{if(scope!==s)throw new Error('Account changed');};
+  const notifyScope=()=>window.dispatchEvent(new Event('paw:pack-state'));
+  async function request(call){
+    let timer;
+    try{
+      return await Promise.race([Promise.resolve().then(call),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(new Error('Account request timed out')),20000);
+      })]);
+    }finally{clearTimeout(timer);}
+  }
+  function accountKey(adapter){
+    return 'pawprints-account-packs-v2:'+encodeURIComponent(adapter.ownerId)+':'+adapter.campaignId;
+  }
+  // Only opaque pack handles, navigation and retry intent survive locally.
+  // The account snapshot always decides ownership and the allowed replay limit.
+  function saveCloud(writeDraft=false){
+    if(!cloud?.ready)return false;
+    try{
+      const saved=readJSON(cloud.key,{});
+      localStorage.setItem(cloud.key,JSON.stringify({
+        packs:inventory.map(x=>x.id),staged:selected,active:active?.id||null,
+        draft:writeDraft?draft:(saved?.draft||null)
+      }));
+      return true;
+    }catch{return false;}
+  }
+  function accountCard(raw){
+    const id=String(raw?.source_case_id),base=stories[catalogIndex.get(id)];
+    requireValue(base);
+    if(!raw.pet_name)return base;
+    requireValue(typeof raw.pet_name==='string'&&raw.pet_name.trim()&&raw.pet_name.length<=160&&
+      raw.source_url===base.url&&['standard','gold','foil'].includes(raw.finish)&&
+      (raw.approved_story==null||typeof raw.approved_story==='string'&&raw.approved_story.length<=900));
+    return {...base,photo:undefined,name:raw.pet_name,story:raw.approved_story||base.story,
+      url:raw.source_url,tone:raw.finish==='foil'?'rose':raw.finish==='gold'?'gold':base.tone==='rose'?'clay':base.tone};
+  }
+  function validateReveal(result,id,position,rows){
+    requireValue(result?.pack_id===id&&result.position===position&&validCount(result.revealed_count)&&
+      result.revealed_count>=position&&result.card?.position===position&&uuid(result.card.id)&&
+      typeof result.card.pet_name==='string'&&Number.isInteger(result.points_awarded_this_call)&&
+      result.points_awarded_this_call>=0&&result.points_awarded_this_call<=100);
+    // Reveal identity is pack + position, not the case ID. The same appeal
+    // can occupy several slots; the server still awards unique points once.
+    requireValue(result.demo_share_cents==null||result.demo_share_cents===100);
+    return accountCard(result.card);
+  }
+  function nativeSnapshot(){
+    const state=window.pawAccount?.snapshot?.();
+    return cloud&&state?.signedIn&&state.userId===cloud.adapter.ownerId&&
+      state.edition?.id===cloud.adapter.campaignId?state:null;
+  }
+  async function fetchFace(s,id,position,rows,replay=false){
+    current(s);
+    const adapter=cloud.adapter;
+    const result=await request(()=>{
+      current(s);
+      if(replay&&nativeSnapshot()&&window.pawAccount.readCard)return window.pawAccount.readCard(id,position);
+      return adapter.reveal({packId:id,position});
+    });
+    current(s);
+    return {row:validateReveal(result,id,position,rows),result};
+  }
+  async function revealPosition(position){
+    const s=scope,id=active?.id||selected,item=inventory.find(x=>x.id===id);
+    requireValue(cloud?.ready&&!restoring&&!restoreFailed&&item&&position===cloud.faces.length+1&&position<=5);
+    const {row,result}=await fetchFace(s,id,position,cloud.faces);
+    current(s);
+    item.opened=true;item.count=result.revealed_count;
+    cloud.faces.push(row);cloud.cards.set(String(row.id),row);
+    active={id,page:position-1};selected=id;
+    saveCloud();render();notifyScope();
+    // Only display server-reported awards. The account layer refreshes totals.
+    if(result.points_awarded_this_call>0){
+      const award=q('#rip-award');award.textContent='+'+result.points_awarded_this_call+' discovery points';
+      award.hidden=false;clearTimeout(cloud.awardTimer);
+      cloud.awardTimer=setTimeout(()=>{if(scope===s)award.hidden=true;},3500);
     }
-  }catch{}
+    window.dispatchEvent(new CustomEvent('paw:account-revealed',{detail:{packId:id,position}}));
+    return cloud.faces.slice();
+  }
+  function scopeNotice(){
+    if(!cloud)return '';
+    if(!cloud.ready)return cloud.adapter?.ownerId
+      ?'Account packs are unavailable. Refresh your profile or sign out to use guest packs.'
+      :'Checking your account…';
+    if(restoring)return 'Restoring your account pack…';
+    if(restoreFailed)return 'Couldn’t load your revealed cards. Your pack is saved.';
+    return 'Account packs and cards are separate from this browser’s guest collection.';
+  }
+  const scopeLine=document.createElement('p');
+  scopeLine.id='pack-scope';scopeLine.setAttribute('role','status');
+  q('#shop-feedback').before(scopeLine);
+  const retryRestore=document.createElement('button');
+  retryRestore.type='button';retryRestore.textContent='Retry restore';retryRestore.hidden=true;
+  retryRestore.onclick=()=>restoreCloud(scope);
+  q('.rip-controls').append(retryRestore);
+  const noCharge=q('#order-review .no-charge');
+  const guestTerms=noCharge.innerHTML;
+  function paintScope(){
+    scopeLine.hidden=!cloud;scopeLine.textContent=scopeNotice();
+    noCharge.innerHTML=cloud?'<strong>No charge or donation.</strong> Your packs are saved to this account.':guestTerms;
+    q('#pack').hidden=restoring||restoreFailed;
+    retryRestore.hidden=!restoreFailed||restoring;
+    q('#campaign').hidden=!!cloud;
+    q('#checkout-qty').textContent='';q('#checkout-total').textContent='';
+    q('#shop-feedback').textContent='';
+    q('#campaign-profile').hidden=!!cloud;
+    q('.stage').classList.toggle('shop-empty',!active&&!selected&&!practice&&page<0);
+    q('.stage').classList.toggle('pack-staged',!!selected&&!active);
+    updateQty();render();renderCheckout();
+    if(page<0)updatePackStart();
+    if(restoring||restoreFailed){
+      q('#action').hidden=true;q('#practice-pack').hidden=true;
+      q('#hint').textContent=scopeNotice();
+    }
+    if(document.body.dataset.screen==='collection')showRecap(true);
+    if(document.body.dataset.screen==='rip'&&!restoring&&!restoreFailed&&!active&&selected)
+      q('#action').focus({preventScroll:true});
+    notifyScope();
+  }
+  async function restoreCloud(s){
+    if(scope!==s||!cloud?.ready||!active||restoring)return;
+    const item=inventory.find(x=>x.id===active.id);
+    restoring=true;restoreFailed=false;paintScope();
+    try{
+      const rows=[];
+      // Only replay positions already confirmed by the account snapshot.
+      for(let pos=1;pos<=item.count;pos++){
+        const {row}=await fetchFace(s,item.id,pos,rows,true);
+        rows.push(row);
+      }
+      current(s);
+      cloud.faces=rows;
+      for(const row of rows)cloud.cards.set(String(row.id),row);
+      restoreAccountFaces(rows);
+    }catch{if(scope===s)restoreFailed=true;}
+    finally{
+      if(scope===s){
+        restoring=false;paintScope();
+        if(document.body.dataset.screen==='rip'){
+          (restoreFailed?retryRestore:q('.active-card'))?.focus({preventScroll:true});
+        }
+      }
+    }
+  }
+  /** @param {PackAdapter|null} adapter */
+  async function setCloud(adapter){
+    const account=window.pawAccount?.snapshot?.();
+    if(adapter===null&&account?.signedIn)adapter={ownerId:account.userId,version:0};
+    if(adapter===null&&!cloud)return;
+    const s=++scope;
+    clearTimeout(cloud?.awardTimer);clearTimeout(noteTimer);
+    q('#rip-award').hidden=true;q('#shop-feedback').textContent='';q('#checkout-feedback').textContent='';
+    inventory=[];selected=active=draft=receipt=null;qty=1;placing=restoring=restoreFailed=false;
+    cloud=adapter===null?null:{adapter,ready:false,cards:new Map(),faces:[]};
+    switchRipOwner(cloud);
+    if(!cloud){
+      try{loadGuestInventory();restoreGuestFaces();}catch{inform('Couldn’t restore this browser’s guest packs.');}
+      paintScope();return;
+    }
+    try{
+      requireValue(adapter?.version===2&&typeof adapter.ownerId==='string'&&adapter.ownerId&&uuid(adapter.campaignId)&&
+        typeof adapter.placeOrder==='function'&&typeof adapter.reveal==='function'&&
+        Array.isArray(adapter.packs)&&Array.isArray(adapter.collection));
+      cloud.key=accountKey(adapter);
+      const saved=readJSON(cloud.key,{})||{};
+      const seen=new Set();
+      inventory=adapter.packs.map((p,i)=>{
+        requireValue(uuid(p.id)&&!seen.has(p.id)&&validCount(p.revealed_count)&&
+          (!p.owner_id||p.owner_id===adapter.ownerId)&&(!p.campaign_id||p.campaign_id===adapter.campaignId));
+        seen.add(p.id);
+        return {id:p.id,number:i+1,count:p.revealed_count,opened:p.revealed_count>0};
+      });
+      const previous=new Map((Array.isArray(saved.packs)?saved.packs:[]).map((id,i)=>[id,i]));
+      inventory.sort((a,b)=>(previous.get(a.id)??Infinity)-(previous.get(b.id)??Infinity));
+      inventory.forEach((item,i)=>{item.number=i+1;});
+      for(const raw of adapter.collection){
+        requireValue(!raw.campaign_id||raw.campaign_id===adapter.campaignId);
+        const row=accountCard(raw.card||raw);cloud.cards.set(String(row.id),row);
+      }
+      draft=validDraft(saved.draft)?{ref:saved.draft.ref,qty:saved.draft.qty,sent:!!saved.draft.sent}:null;
+      qty=draft?.qty||1;
+      const staged=inventory.find(x=>x.id===saved.staged&&!x.opened);
+      const pending=inventory.find(x=>x.id===saved.active&&x.count>0)||(!staged&&inventory.find(x=>x.count>0&&x.count<5));
+      active=pending?{id:pending.id,page:pending.count-1}:null;
+      selected=active?.id||inventory.find(x=>x.id===saved.staged&&!x.opened)?.id||inventory.find(x=>!x.opened)?.id||null;
+      cloud.ready=true;saveCloud();readCollection();
+    }catch{
+      inventory=[];active=selected=draft=null;cloud.cards.clear();cloud.ready=false;
+    }
+    if(active)await restoreCloud(s);
+    else paintScope();
+  }
+  async function placeCloudOrder(){
+    if(!cloud?.ready||placing||!draft||(!campaignOpen()&&!draft.sent))return;
+    const s=scope,adapter=cloud.adapter,choice=draft;
+    const saved=readJSON(cloud.key,{});
+    if(saved?.draft?.ref!==choice.ref){renderCheckout('This review changed in another tab. Reload to continue.');return;}
+    choice.sent=true;
+    if(!saveCloud(true)){renderCheckout('Allow browser storage to safely retry this order.');return;}
+    placing=true;renderCheckout('Confirming your no-charge account order…');
+    let note='';
+    try{
+      const result=await request(()=>{current(s);return adapter.placeOrder({quantity:choice.qty,requestId:choice.ref});});
+      current(s);
+      const ids=result?.sealed_pack_ids;
+      requireValue(uuid(result?.order_id)&&result.campaign_id===adapter.campaignId&&result.quantity===choice.qty&&
+        result.demo_total_cents===choice.qty*500&&Array.isArray(ids)&&ids.length===choice.qty&&
+        ids.every(uuid)&&new Set(ids).size===ids.length);
+      for(const id of ids)if(!inventory.some(x=>x.id===id)){
+        inventory.push({id,number:inventory.length+1,count:0,opened:false});
+      }
+      draft=null;saveCloud(true);render();
+      const first=ids.find(id=>inventory.some(x=>x.id===id&&!x.opened));
+      placing=false;
+      if(first)stagePurchase(first);
+      else window.pawRoutes.go('rip',{replace:true});
+      window.dispatchEvent(new Event('paw:account-ordered'));
+    }catch{note='Couldn’t confirm the order. Retry to check the same request. No payment is taken.';}
+    finally{if(scope===s){placing=false;renderCheckout(note);}}
+  }
+  function loadGuestInventory(){
+    const saved=read()||{};
+    draft=validOrder(saved.draft)?saved.draft:null;qty=draft?.qty||1;
+    receipt=validOrder(saved.receipt)?saved.receipt:null;
+    inventory=saved.inventory||[];active=saved.active||null;
+    selected=active?.id||inventory.find(x=>x.id===saved.staged&&!x.opened)?.id||null;
+    const item=inventory.find(x=>x.id===selected);
+    if(item)window.pawSetPackDraw(item.caseIds);
+  }
+  try{loadGuestInventory();}catch{}
   const packArt=q('#pack').innerHTML;
   q('#shop-pack-visual').innerHTML='<div class="mini-wrapper preview-wrapper">'+packArt+'</div>';
   // Use the same non-interactive faces as the rip. Never source separate preview art.
@@ -98,17 +348,25 @@
   const latest=()=>state(read()||{});
   function persist(patch){try{const next={...latest(),...patch};write(next);if(Array.isArray(next.inventory))inventory=next.inventory;return true}catch{return false}}
   function inform(text){q('#shop-feedback').textContent=text;clearTimeout(noteTimer);noteTimer=setTimeout(()=>q('#shop-feedback').textContent='',7000);}
-  function inProgress(){return !!active||(page>=0&&!finished);}
-  const campaignOpen=()=>!window.pawCampaign||window.pawCampaign.isOpen();
+  function inProgress(){return !!active||busy||(page>=0&&!finished);}
+  const campaignOpen=()=>{
+    if(!cloud)return !window.pawCampaign||window.pawCampaign.isOpen();
+    const live=nativeSnapshot();
+    return cloud.ready&&(live?live.canOrder:cloud.adapter.canOrder)===true;
+  };
   function applyPhase(){
-    const open=campaignOpen(), ended=window.pawCampaign?.getSummary().phase==='ended';
-    q('#purchase-packs').hidden=!open;
-    q('#purchase-packs button[type=submit]').disabled=!open;
-    q('#quantity-less').disabled=!open||qty<=1;
-    q('#quantity-more').disabled=!open||qty>=MAX;
-    q('#pack-quantity').disabled=!open;
-    q('#place-order').disabled=!open||placing;
-    q('#shop-closed').hidden=open;
+    const open=campaignOpen(), ended=cloud?cloud.ready&&!open:window.pawCampaign?.getSummary().phase==='ended';
+    q('#purchase-packs').hidden=!open&&!draft?.sent;
+    q('#purchase-packs button[type=submit]').disabled=placing||(!open&&!draft?.sent);
+    q('#purchase-packs button[type=submit]').textContent=draft?.sent?'Resume order':'Review order';
+    if(draft?.sent){qty=draft.qty;q('#pack-quantity').value=qty;q('#purchase-total').textContent=money(qty);}
+    q('#checkout-cancel').disabled=placing;
+    q('#checkout-edit').hidden=!!draft?.sent||placing;
+    q('#quantity-less').disabled=!open||!!draft?.sent||qty<=1;
+    q('#quantity-more').disabled=!open||!!draft?.sent||qty>=MAX;
+    q('#pack-quantity').disabled=!open||!!draft?.sent;
+    q('#place-order').disabled=(!open&&!draft?.sent)||placing;
+    q('#shop-closed').hidden=open||!!cloud&&!ended;
     q('#shop-practice').hidden=!ended||inProgress();
 
     q('.shop-simulation').textContent=!ended?'Orders open when the campaign begins.':
@@ -117,7 +375,7 @@
   }
   function resume(){
     window.pawRoutes.go('rip');
-    q('#action').focus({preventScroll:true});
+    (restoreFailed?retryRestore:q('.active-card')||q('#action')).focus({preventScroll:true});
   }
   q('#resume-pack').onclick=resume;
   q('#shop-practice').onclick=()=>{
@@ -154,11 +412,43 @@
       list.scrollLeft=chosen.offsetLeft-(list.clientWidth-chosen.offsetWidth)/2;
     });
   }
+  const pausedList=document.createElement('div');
+  pausedList.id='paused-packs';
+  q('#pack-tray-items').after(pausedList);
+  function isPaused(item){
+    return item.id!==active?.id&&item.opened&&(cloud?item.count>0&&item.count<5:Number.isInteger(item.pausedPage));
+  }
+  function resumePaused(id){
+    if(inProgress()||placing||restoring)return;
+    const item=inventory.find(x=>x.id===id&&isPaused(x));
+    if(!item)return;
+    if(!cloud){
+      const saved=latest(),row=saved.inventory.find(x=>x.id===id);
+      if(saved.active||!row||!Number.isInteger(row.pausedPage))return;
+      const progress={id,page:row.pausedPage,caseIds:row.caseIds.slice()};
+      delete row.pausedPage;
+      if(!persist({...saved,active:progress,staged:null})){inform('Couldn’t resume this pack. Try again.');return;}
+      active=progress;
+    }else active={id,page:item.count-1};
+    selected=id;window.pawResetPack({force:true});
+    q('.stage').classList.remove('shop-empty');
+    window.pawRoutes.go('rip');
+    if(cloud){saveCloud();void restoreCloud(scope);}
+    else{window.pawSetPackDraw(active.caseIds);restoreGuestFaces();render();}
+  }
   function render(){
+    const paused=inventory.filter(isPaused);
+    pausedList.replaceChildren();
+    for(const item of paused){
+      const button=document.createElement('button');
+      button.type='button';button.textContent='Resume pack '+item.number;
+      button.disabled=inProgress()||placing||restoring;
+      button.onclick=()=>resumePaused(item.id);pausedList.append(button);
+    }
     const unopened=inventory.filter(x=>!x.opened);
     renderRail(unopened);
     applyPhase();
-    q('.pack-tray').hidden=!unopened.length&&!inProgress();
+    q('.pack-tray').hidden=!unopened.length&&!paused.length&&!inProgress();
     q('#tray-progress').hidden=!inProgress();
     q('.tray-help').hidden=!unopened.length||inProgress();
     q('#pack-tray-count').textContent=String(unopened.length);q('#rip-shop-label').textContent=unopened.length?'Choose a sealed pack ('+unopened.length+')':'Choose a pack';
@@ -169,19 +459,30 @@
       b.onclick=()=>select(item.id);q('#pack-tray-items').append(b);
     }
   }
+  // A confirmed purchase always takes precedence over a previous opening.
+  // Persist the interrupted page on that pack, never on the new selection.
+  function stagePurchase(id){
+    if(cloud){scope++;restoring=restoreFailed=false;retryRestore.hidden=true;cloud.faces=[];renderCheckout();}
+    active=null;
+    window.pawResetPack({force:true});
+    select(id,true);
+  }
   function select(id,replace=false){
+    if(placing||restoring||busy)return;
     if(inProgress()){q('#tray-progress').hidden=false;q('#resume-pack').focus();q('#tray-progress').scrollIntoView({block:'nearest'});return;}
     const item=inventory.find(x=>x.id===id&&!x.opened);if(!item)return;
-    if(window.pawResetPack?.()===false)return;
-    if(window.pawSetPackDraw(item.caseIds.slice(),item.id)===false)return;
+    if(!replace&&window.pawResetPack?.()===false)return;
+    if(cloud){cloud.faces=[];publishFaces([]);}else if(window.pawSetPackDraw(item.caseIds.slice(),item.id)===false)return;
     selected=id;
     // Confirmation already persisted its first pack with the order.
-    if(!replace)persist({staged:id});
+    if(cloud)saveCloud();else if(!replace)persist({staged:id});
     q('.stage').classList.remove('shop-empty');
     q('.stage').classList.add('pack-staged');
     render();
     window.pawRefreshPack?.();
-    window.pawRoutes?.go('rip',{replace});q('#action').focus({preventScroll:true});
+    showSealedImmediately();
+    window.pawRoutes?.go('rip',{replace});
+    window.scrollTo(0,0);q('#action').focus({preventScroll:true});
   }
   q('#quantity-less').onclick=()=>{qty=Math.max(1,qty-1);updateQty();};q('#quantity-more').onclick=()=>{qty=Math.min(MAX,qty+1);updateQty();};
   q('#pack-quantity').oninput=e=>{
@@ -191,58 +492,74 @@
   };
   q('#pack-quantity').onchange=e=>{qty=Math.max(1,Math.min(MAX,Math.floor(Number(e.target.value)||1)));updateQty();};
   function renderCheckout(message=''){
+    q('#order-review').setAttribute('aria-busy',String(placing));
     q('#order-review').hidden=!draft;q('#checkout-empty').hidden=!!draft;
     if(draft){
       q('#checkout-qty').textContent=draft.qty+' '+(draft.qty===1?'pack':'packs');
       q('#checkout-total').textContent=money(draft.qty);
-      q('#checkout-feedback').textContent=message||(!campaignOpen()?'This campaign has ended.':'');
+      q('#checkout-feedback').textContent=message||(placing?'Confirming your no-charge account order…':draft.sent?'Retry this request to confirm its status.':!campaignOpen()?'This campaign has ended.':'');
+      q('#checkout-cancel').textContent=draft.sent?'Back to shop':'Cancel order';
+      q('#place-order').textContent=placing?'Confirming…':draft.sent?'Retry same order':'Confirm demo order';
     }
     applyPhase();
   }
   q('#purchase-packs').onsubmit=e=>{
-    e.preventDefault();if(!campaignOpen()){applyPhase();inform('This campaign has ended.');return;}
+    e.preventDefault();if(placing)return;if(cloud&&draft?.sent){window.pawRoutes.go('checkout');return;}if(!campaignOpen()){applyPhase();inform('This campaign has ended.');return;}
     qty=Math.max(1,Math.min(MAX,Math.floor(Number(q('#pack-quantity').value)||1)));updateQty();
+    if(cloud){
+      const saved=readJSON(cloud.key,{});
+      if(validDraft(saved?.draft)&&saved.draft.sent){
+        draft=saved.draft;qty=draft.qty;updateQty();window.pawRoutes.go('checkout');return;
+      }
+      if(!crypto.randomUUID){inform('A secure browser connection is required.');return;}
+      draft={ref:crypto.randomUUID(),qty,sent:false};
+      if(!saveCloud(true)){draft=null;inform('Allow browser storage to review this order.');return;}
+      window.pawRoutes.go('checkout');return;
+    }
     draft={ref:ref(),qty};if(!persist({draft})){draft=null;inform('Your browser couldn’t save this order.');return;}window.pawRoutes?.go('checkout');
   };
-  q('#checkout-cancel').onclick=()=>{if(placing)return;const ref=draft?.ref;draft=null;try{const saved=latest();if(saved.draft?.ref===ref)write({...saved,draft:null})}catch{}renderCheckout();window.pawRoutes?.go('shop');};
+  q('#checkout-cancel').onclick=()=>{if(placing)return;
+    if(cloud){if(!draft?.sent){draft=null;saveCloud(true);}renderCheckout();window.pawRoutes.go('shop');return;}
+    const ref=draft?.ref;draft=null;try{const saved=latest();if(saved.draft?.ref===ref)write({...saved,draft:null})}catch{}renderCheckout();window.pawRoutes?.go('shop');};
   q('#place-order').onclick=async()=>{
     if(placing||!draft)return;
+    if(cloud)return placeCloudOrder();
     if(!campaignOpen()){renderCheckout('This campaign has ended. No order was placed.');return;}
     placing=true;q('#place-order').disabled=true;let note='';
-    const choice={...draft}, previousActive=active?.id;
+    const choice={...draft},guestScope=scope;
     try{
       const commit=()=>{
+        if(scope!==guestScope)return 'Account changed.';
         if(!campaignOpen())return 'This campaign has ended. No order was placed.';
         const saved=read();
         let current=saved?.inventory||inventory;
         if(saved?.receipt?.ref===choice.ref||current.some(x=>x.id?.startsWith(choice.ref+'-'))){
-          inventory=current;active=saved?.active||null;receipt=choice;draft=null;return '';
+          const issued=current.find(item=>!item.opened&&item.id.startsWith(choice.ref+'-'));
+          if(issued){
+            current=current.map(item=>item.id===saved.active?.id?{...item,pausedPage:saved.active.page}:item);
+            write({...saved,inventory:current,active:null,staged:issued.id,draft:null});
+          }
+          inventory=current;active=issued?null:saved.active||null;receipt=choice;draft=null;return '';
         }
         if(saved&&saved.draft?.ref!==choice.ref)return 'This order changed in another tab. Return to the Pack Shop to review it again.';
         const latestActive=saved?saved.active:active;
         const first=current.reduce((n,x)=>Math.max(n,x.number||0),0)+1;
         const added=Array.from({length:choice.qty},(_,i)=>({id:choice.ref+'-'+(i+1),number:first+i,opened:false,caseIds:draw()}));
-        current=[...current,...added];
-        localStorage.setItem(key,JSON.stringify(state({inventory:current,active:latestActive,receipt:choice,draft:null,staged:latestActive?null:added[0].id})));
-        inventory=current;active=latestActive;receipt=choice;draft=null;
+        current=current.map(item=>item.id===latestActive?.id?{...item,pausedPage:latestActive.page}:item).concat(added);
+        write(state({inventory:current,active:null,receipt:choice,draft:null,staged:added[0].id}));
+        inventory=current;active=null;receipt=choice;draft=null;
         return '';
       };
       note=navigator.locks?.request?await navigator.locks.request(key,commit):commit();
+      if(scope!==guestScope)return;
       render();
     }catch{note='Your browser couldn’t save the order. No packs were added.';}
-    finally{placing=false;renderCheckout(note);}
-    if(note)return;
+    finally{if(scope===guestScope){placing=false;renderCheckout(note);}}
+    if(scope!==guestScope||note)return;
     // Replace the spent review entry so Back cannot resubmit it.
     const purchased=inventory.find(x=>!x.opened&&x.id.startsWith(choice.ref+'-'));
-    if(active&&active.id!==previousActive){
-      // Another tab started the saved rip. Restore it through the normal boot path.
-      window.pawRoutes.go('rip',{replace:true});
-      location.reload();
-    }else if(inProgress()||!purchased){
-      window.pawRoutes.go('rip',{replace:true});
-      q('#rail-status').textContent='New packs saved. Finish this pack before switching.';
-      q('#action').focus({preventScroll:true});
-    }else select(purchased.id,true);
+    if(purchased)stagePurchase(purchased.id);
+    else window.pawRoutes.go('shop',{replace:true});
   };
   q('.stage').classList.toggle('shop-empty',!active&&!selected);
   q('.stage').classList.toggle('pack-staged',!!selected&&!active);
@@ -254,9 +571,15 @@
     q('#action').hidden=false;
   }
   window.pawShop={
+    setCloud,revealPosition,
+    accountSummary:()=>{
+      if(!cloud)return null;
+      const points=cloud.ready?(nativeSnapshot()?.points??cloud.adapter.points):null;
+      return {ready:cloud.ready,points:Number.isSafeInteger(points)?points:null};
+    },
     renderCheckout, renderTray:render,
     canOpen:()=>!!inventory.find(x=>x.id===selected&&!x.opened),
-    consumeSelected:()=>{let saved;try{saved=latest()}catch{return false}
+    consumeSelected:()=>{if(cloud)return false;let saved;try{saved=latest()}catch{return false}
       const item=saved.inventory.find(x=>x.id===selected&&!x.opened);
       if(!item||saved.active){inform(saved.active?'Finish the pack already open in your tray.':'Select a pack from your tray first.');return false;}
       // A second tab may have repaired an old allocation since it was staged.
@@ -266,14 +589,23 @@
       try{write({...saved,inventory:nextInventory,active:nextActive,staged:null})}catch{inform('This pack could not be saved.');return false}
       inventory=nextInventory;active=nextActive;render();return true;},
     selectNext:()=>{if(inProgress()){inform('Finish this pack first.');return;}const next=inventory.find(x=>!x.opened);if(next){select(next.id);return;}selected=null;window.pawResetPack?.();q('.stage').classList.add('shop-empty');inform('Your tray is empty. Add more demo packs to continue.');window.pawRoutes?.go('shop');q('#pack-quantity').focus();},
-    currentProgress:()=>active?{...active,caseIds:active.caseIds.slice()}:null,
-    recordProgress:index=>{if(active&&Number.isInteger(index)&&index>=0&&index<5){try{const saved=latest();if(saved.active?.id!==active.id)return;active={...active,page:Math.max(saved.active.page,index)};write({...saved,active});}catch{}}},
-    finishPack:()=>{try{const saved=latest();if(saved.active?.id===active?.id){write({...saved,active:null});inventory=saved.inventory;}}catch{}active=null;selected=null;render();},
+    currentProgress:()=>active?(cloud?{...active}:{...active,caseIds:active.caseIds.slice()}):null,
+    recordProgress:index=>{if(!cloud&&active&&Number.isInteger(index)&&index>=0&&index<5){try{const saved=latest();if(saved.active?.id!==active.id)return;active={...active,page:Math.max(saved.active.page,index)};write({...saved,active});}catch{}}},
+    finishPack:()=>{if(cloud){active=null;selected=null;saveCloud();render();return;}try{const saved=latest();if(saved.active?.id===active?.id){write({...saved,active:null});inventory=saved.inventory;}}catch{}active=null;selected=null;render();},
     remaining:()=>inventory.filter(x=>!x.opened).length,
-    showPractice:()=>{selected=null;persist({staged:null});q('.stage').classList.remove('shop-empty');q('.stage').classList.add('pack-staged');},
+    showPractice:()=>{selected=null;if(cloud)saveCloud();else persist({staged:null});q('.stage').classList.remove('shop-empty');q('.stage').classList.add('pack-staged');},
   };
   window.addEventListener('storage',event=>{
-    if(event.key!==key || placing)return;
+    if(cloud){
+      if(cloud.ready&&event.key===cloud.key&&!placing){
+        const saved=readJSON(cloud.key,{});
+        draft=validDraft(saved?.draft)?saved.draft:null;
+        if(draft)qty=draft.qty;
+        updateQty();renderCheckout();
+      }
+      return;
+    }
+    if(event.key!==key||placing)return;
     try{
       const next=read();
       if(!next)return;
@@ -284,5 +616,15 @@
       if(!q('#checkout-view').hidden)renderCheckout();
     }catch{}
   });
-  updateQty();render();setInterval(()=>{applyPhase();if(!q('#checkout-view').hidden&&!campaignOpen())renderCheckout();},60000);
+  // Account publishes during RPC reconciliation too. Never reset the opener
+  // on those notifications. The adapter is installed at session boundaries.
+  window.addEventListener('paw:account-changed',()=>{
+    const state=window.pawAccount?.snapshot?.();
+    if(!state?.configured)return;
+    if(!state.ready||state.signedIn){
+      if(!cloud||cloud.adapter.ownerId!==state.userId)void setCloud({ownerId:state.userId,version:0});
+    }else if(cloud)void setCloud(null);
+    applyPhase();notifyScope();
+  });
+  scopeLine.hidden=true;updateQty();render();setInterval(()=>{applyPhase();if(!q('#checkout-view').hidden&&!campaignOpen())renderCheckout();},60000);
 })();

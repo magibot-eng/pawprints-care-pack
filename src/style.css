@@ -50,3 +50,17 @@ body[data-screen=rip] #deck{width:clamp(209px,21vw,284px);height:auto;aspect-rat
  body[data-screen=rip] #pack:not(.torn){width:min(265px,40svh)}
  body[data-screen=rip] #deck{width:min(250px,38svh)}
 }
+
+/* One contextual affordance beside the pack price. Leave the checkout flow intact. */
+#shop-view .price-line{display:flex;align-items:center;gap:.55rem}
+#shop-view #money-info{display:inline-block;position:relative;border:0;margin:0;padding:0;background:none}
+#shop-view #money-info summary{display:grid;place-items:center;min-width:38px;min-height:38px;margin:-8px 0;position:relative;list-style:none;color:#ead39e;cursor:pointer;font:italic 600 18px/1 Georgia,serif;isolation:isolate}
+#shop-view #money-info summary::before{content:"";position:absolute;width:23px;height:23px;border:1px solid #b6a276;border-radius:50%;z-index:-1;background:#17372a}
+#shop-view #money-info summary::marker{content:""}
+#shop-view #money-info summary::-webkit-details-marker{display:none}
+#shop-view #money-info summary:focus-visible{outline:2px solid #f4d38e;outline-offset:2px;border-radius:6px}
+#shop-view .money-tip{position:absolute;z-index:25;top:calc(100% + 13px);left:50%;translate:-44% 0;min-width:min(260px,75vw);width:260px;padding:14px 16px;border:1px solid #b79d6b;border-radius:11px;box-shadow:0 16px 35px #08130fd0;background:#102a21;color:#f7edda;text-align:left}
+#shop-view .money-tip strong{font:700 14px/1.3 system-ui;color:#fff0c9;white-space:normal !important}
+#shop-view .money-tip p{margin:.55rem 0 0;color:#e1e5d4;font:400 13px/1.45 system-ui}
+#shop-view .money-tip p:last-child{color:#c3ccb6;font-size:12px}
+@media(max-width:740px){#shop-view .money-tip{translate:-35% 0;width:min(240px,73vw);min-width:0;top:calc(100% + 11px)}}

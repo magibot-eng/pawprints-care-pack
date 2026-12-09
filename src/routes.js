@@ -17,7 +17,9 @@
   function landing(){
     const stageStatus=q('#campaign .campaign-status');
     q('#landing-time').textContent=(publicCampaign&&countdown(publicCampaign.ends_at))||stageStatus?.textContent||'Campaign dates unavailable';
-    q('#landing-local-points').textContent=String(window.pawCampaign?.getSummary().points||0);
+    const account=window.pawShop?.accountSummary?.();
+    q('.landing-local-score span').textContent=account?'Account points':'Your points on this device';
+    q('#landing-local-points').textContent=account?String(account.points??'—'):String(window.pawCampaign?.getSummary().points||0);
     const sample=!publicRows.length, rows=sample?examples:publicRows;
     const dst=q('#landing-board'), sig=JSON.stringify([sample,rows,publicCampaign?.id]);
     if(dst.dataset.signature===sig)return;
@@ -31,7 +33,21 @@
       dates.textContent=Number.isFinite(start)&&end>=start?fmt.formatRange(start,end)+' · Pacific time':'';
     }
     const list=document.createElement('ol');
-    for(const [i,row] of rows.entries()){const item=document.createElement('li');for(const part of [i+1,row.pseudonym,row.score+' pts'])item.append(Object.assign(document.createElement('span'),{textContent:String(part)}));list.append(item);}
+    const medals=['gold','silver','bronze'];
+    for(const [i,row] of rows.entries()){
+      const item=document.createElement('li');
+      const rank=document.createElement('span');
+      rank.textContent=String(i+1);
+      if(medals[i]){
+        rank.dataset.medal=medals[i];
+        rank.title=medals[i][0].toUpperCase()+medals[i].slice(1)+' · Rank '+(i+1);
+      }
+      item.append(rank);
+      for(const part of [row.pseudonym,row.score+' pts']){
+        item.append(Object.assign(document.createElement('span'),{textContent:String(part)}));
+      }
+      list.append(item);
+    }
     dst.replaceChildren(list);
   }
   async function fetchPublicBoard(){
@@ -52,7 +68,9 @@
       if(!answer?.error&&Array.isArray(answer?.data))publicRows=answer.data.filter(x=>typeof x.pseudonym==='string'&&Number.isSafeInteger(x.score)&&x.score>=0).slice(0,5);
     }catch{}finally{checkingBoard=false;landing();}
   }
-  function scores(){landing();const points=window.pawCampaign?.getSummary().points||0;q('#top-points strong').textContent=String(points);if(current==='rip'&&points>lastScore){const award=q('#rip-award');award.textContent='+'+(points-lastScore)+' discovery points';award.hidden=false;clearTimeout(awardTimer);awardTimer=setTimeout(()=>award.hidden=true,3500);}lastScore=points;}
+  function scores(){landing();const account=window.pawShop?.accountSummary?.();
+    if(account){q('#top-points strong').textContent=String(account.points??'—');return;}
+    const points=window.pawCampaign?.getSummary().points||0;q('#top-points strong').textContent=String(points);if(current==='rip'&&points>lastScore){const award=q('#rip-award');award.textContent='+'+(points-lastScore)+' discovery points';award.hidden=false;clearTimeout(awardTimer);awardTimer=setTimeout(()=>award.hidden=true,3500);}lastScore=points;}
   function render(route,scroll){
     const target=Object.hasOwn(shopTargets,route)?shopTargets[route]:null;
     if(target)route='shop';
@@ -83,6 +101,7 @@
   document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&mode.has(a.hash.slice(1))&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();go(a.hash.slice(1));}else if(!e.target.closest('#menu-popover'))q('#menu-popover').open=false;});
   window.addEventListener('hashchange',()=>render(resolve(),true));window.addEventListener('popstate',()=>render(resolve(),true));
   const campaign=q('#campaign');if(campaign)new MutationObserver(scores).observe(campaign,{childList:true,subtree:true,characterData:true});
+  window.addEventListener('paw:pack-state',scores);
   window.addEventListener('paw:backend-ready',fetchPublicBoard);
   window.addEventListener('load',fetchPublicBoard,{once:true});
   setInterval(()=>{landing();fetchPublicBoard();},60000);

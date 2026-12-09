@@ -1,37 +1,48 @@
 const {rows:stories,checked,photoMode}=JSON.parse(document.querySelector('#story-data').textContent);
-const $=s=>document.querySelector(s), pack=$('#pack'), deck=$('#deck'), action=$('#action'), split=$('#split'), recap=$('#recap'), dialog=$('#inspect');
+const $=s=>document.querySelector(s), pack=$('#pack'), deck=$('#deck'), action=$('#action'), recap=$('#recap'), dialog=$('#inspect');
+let split=$('#split');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let page=-1,busy=false,focusBefore=null,practice=false,openingOwned=false;
 const catalogIndex=new Map(stories.map((s,i)=>[String(s.id),i]));
 const packSize=5;
-let drawRows=[];
+let drawRows=[],ripGeneration=0,accountView=null;
+const visibleStory=i=>accountView?.cards.get(String(stories[i]?.id))||stories[i];
+function publishFaces(rows){
+  drawRows=rows.slice();
+  window.dispatchEvent(new Event('paw:draw'));
+}
 function randomIds(){
-  if(window.pawPackPool)return window.pawPackPool.draw(stories);
-  const ids=[...catalogIndex.keys()];
-  for(let i=ids.length-1;i>0;i--){
-    const n=i+1,limit=2**32-(2**32%n),word=new Uint32Array(1);
+  // Each slot has its own independent draw. Reject the incomplete remainder
+  // of the uint32 range so every catalog position has the same probability.
+  const ids=[...catalogIndex.keys()],n=ids.length;
+  if(!n)return [];
+  const limit=2**32-(2**32%n),word=new Uint32Array(1);
+  return Array.from({length:packSize},()=>{
     do{crypto.getRandomValues(word);}while(word[0]>=limit);
-    const j=word[0]%n;[ids[i],ids[j]]=[ids[j],ids[i]];
-  }
-  return ids.slice(0,packSize);
+    return ids[word[0]%n];
+  });
 }
 window.pawGetPackDraw=()=>drawRows.map(s=>String(s.id));
 window.pawCurrentStory=()=>drawRows[page]||null;
 window.pawSetPackDraw=ids=>{
   if(!Array.isArray(ids)||ids.length!==packSize)return false;
   const keys=ids.map(String);
-  if(new Set(keys).size!==packSize||keys.some(id=>!catalogIndex.has(id)))return false;
+  if(keys.some(id=>!catalogIndex.has(id)))return false;
   if(page>=0&&!finished)return keys.every((id,i)=>id===String(drawRows[i]?.id));
-  const rows=window.pawPackPool?window.pawPackPool.resolve(stories,keys):keys.map(id=>stories[catalogIndex.get(id)]);
+  const rows=keys.map(id=>stories[catalogIndex.get(id)]);
   if(!Array.isArray(rows)||rows.length!==packSize||rows.some((s,i)=>String(s?.id)!==keys[i]))return false;
-  drawRows=rows.slice();
-  window.dispatchEvent(new Event('paw:draw'));
-  return true;
+  if(accountView&&!practice)return false;
+  publishFaces(rows);return true;
 };
 const ownedKey='pawprints-care-collection',copiesKey='pawprints-print-copies-v1';
 function readJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
 const owned=new Set(),copies=new Map();
 function readCollection(){
+  if(accountView){
+    owned.clear();copies.clear();
+    for(const id of accountView.cards.keys())owned.add(id);
+    $('#tally').textContent=collectionCount();return;
+  }
   const ids=readJSON(ownedKey,[]),saved=readJSON(copiesKey,{});
   if(Array.isArray(ids))for(const id of ids)owned.add(String(id));
   for(const [id,record] of Object.entries(saved)){
@@ -47,11 +58,17 @@ function persist(story,resuming){
   readCollection();
   const id=String(story.id),packId=window.pawShop?.currentProgress?.()?.id;
   const prior=copies.get(id);
-  // Resuming a saved face must not mint a second copy. Older collections
-  // have only a membership list, so retain one known copy when migrating.
-  if(packId&&prior?.packId!==packId){
-    const count=prior?.count??(owned.has(id)?1:0);
-    copies.set(id,{packId,count:resuming&&count?count:count+1});
+  // A copy belongs to one position in one issued pack. Replaying that position
+  // is idempotent even after later packs contain the same case.
+  if(packId){
+    const occurrence=JSON.stringify([packId,page]);
+    const seen=Array.isArray(prior?.positions)?prior.positions.slice():[];
+    if(!seen.includes(occurrence)){
+      const count=prior?.count??(owned.has(id)?1:0);
+      const migrated=resuming&&count>0&&!Array.isArray(prior?.positions);
+      seen.push(occurrence);
+      copies.set(id,{count:migrated?count:count+1,positions:seen});
+    }
   }
   owned.add(id);
   try{
@@ -73,11 +90,53 @@ function storyLink(s){
   if(photoMode||location.protocol==='file:'||/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(location.hostname))return s.url;
   const link=new URL(location.href);link.search='';link.hash='';link.searchParams.set('pet',String(s.id));return link.href;
 }
-function openStory(s,i){
+const quietMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const closeStoryButton=$('#close');
+let sourceCard=null,closingStory=false;
+const motionEase='cubic-bezier(.19,.78,.2,1)';
+function displacement(from,to){
+  const dx=from.left+from.width/2-to.left-to.width/2;
+  const dy=from.top+from.height/2-to.top-to.height/2;
+  return `translate3d(${dx}px,${dy}px,0) scale(${from.width/to.width},${from.height/to.height})`;
+}
+function storyMotion(leaving){
+  const flight=dialog.querySelector('.inspect-flight'),panel=dialog.querySelector('.story-copy');
+  if(quietMotion.matches||!panel)return Promise.resolve();
+  const duration=leaving?235:425;
+  const animations=[];
+  const origin=sourceCard?.getBoundingClientRect();
+  if(flight&&origin?.width&&origin.height){
+    // The animated layer carries the exact print. Its child owns the flip,
+    // so rotation and travel never overwrite one another.
+    const first=displacement(origin,flight.getBoundingClientRect());
+    const frames=[{transform:first},{transform:'none'}];
+    animations.push(flight.animate(leaving?frames.reverse():frames,{duration,easing:motionEase}));
+  }
+  const shift=matchMedia('(max-width:700px)').matches?'translateY(16px)':'translateX(-22px)';
+  const panelFrames=[{opacity:0,transform:shift},{opacity:1,transform:'none'}];
+  animations.push(panel.animate(leaving?panelFrames.reverse():panelFrames,{
+    duration:leaving?150:290,delay:leaving?0:100,easing:motionEase,fill:'both'
+  }));
+  const flip=dialog.querySelector('#inspect-flip');
+  if(flip)animations.push(flip.animate(leaving?[{opacity:1},{opacity:0}]:[{opacity:0},{opacity:1}],
+    {duration:140,delay:leaving?0:210,fill:'both'}));
+  return Promise.all(animations.map(a=>a.finished.catch(()=>{})));
+}
+function dismissStory(){
+  if(!dialog.open||closingStory)return;
+  closingStory=true;
+  const turn=dialog.querySelector('.inspect-turn');
+  if(turn){turn.classList.remove('is-back');turn.removeAttribute('style');}
+  for(const animation of dialog.getAnimations({subtree:true}))animation.cancel();
+  storyMotion(true).then(()=>{if(closingStory&&dialog.open)dialog.close();});
+}
+function openStory(s,i,origin=null){
   if(dialog.open)return;
-  cancelRecap();
-  focusBefore=document.activeElement;
-  const preview=i>=0?'<div class="inspect-print"><div class="inspect-turn">'+card(s,i,false)+cardback+'</div><button type="button" id="inspect-flip" aria-pressed="false">Flip card</button></div>':'<div class="archive-mark" aria-hidden="true">✦</div>';
+  finishSpread();
+  closingStory=false;
+  sourceCard=origin;
+  focusBefore=origin||document.activeElement;
+  const preview=i>=0?'<div class="inspect-print"><div class="inspect-flight"><div class="inspect-turn">'+card(s,i,false)+cardback+'</div></div><button type="button" id="inspect-flip" aria-pressed="false">Flip card</button></div>':'<div class="archive-mark" aria-hidden="true">✦</div>';
   const label=i<0?'Earlier pack':`BC SPCA   /   Appeal ${s.id}`;
   $('#detail').innerHTML=preview+`<div class="story-copy">
     <p class="eyebrow">${esc(label)}</p>
@@ -103,9 +162,13 @@ function openStory(s,i){
     };
     turn.onpointerleave=()=>turn.removeAttribute('style');
   }
-  dialog.showModal();dialog.scrollTop=0;$('#close').focus({preventScroll:true});
+  dialog.querySelector('.story-copy').prepend(closeStoryButton);
+  dialog.classList.toggle('from-table',document.body.dataset.screen==='rip');
+  sourceCard?.classList.add('story-origin');
+  dialog.showModal();dialog.scrollTop=0;closeStoryButton.focus({preventScroll:true});
+  storyMotion(false);
 }
-function inspect(i){const s=stories[i];if(s)openStory(s,i);}
+function inspect(i,origin){const s=visibleStory(i);if(s)openStory(s,i,origin);}
 function openLinkedStory(){
   const id=new URLSearchParams(location.search).get('pet');
   if(!id||!/^\d{1,12}$/.test(id))return;
@@ -115,104 +178,152 @@ function openLinkedStory(){
 }
 
 $('#back').hidden=true;
-$('#hide-split').hidden=true;
-$('#close').onclick=()=>dialog.close();
-// Keep native dialog focus trapping and Escape. Older Safari versions need
-// the explicit hit test because backdrop clicks are retargeted to the dialog.
-dialog.setAttribute('closedby','any');
+
+closeStoryButton.onclick=dismissStory;
+dialog.setAttribute('closedby','closerequest');
+dialog.addEventListener('cancel',e=>{e.preventDefault();dismissStory();});
 dialog.addEventListener('click',e=>{
-  if(e.target!==dialog)return;
-  const r=dialog.getBoundingClientRect();
-  if(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom)dialog.close();
+  if(!e.target.closest('.story-copy,.inspect-flight,#inspect-flip'))dismissStory();
 });
 dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
+  closingStory=false;
+  sourceCard?.classList.remove('story-origin');sourceCard=null;
   if(focusBefore?.isConnected)focusBefore.focus({preventScroll:true});
-  scheduleRecap();
 });
 const cardback=`<span class="card-back" aria-hidden="true"><img draggable="false" alt="" src="${esc(window.pawBack)}"></span>`;
-$('#flip').onclick=()=>{scheduleRecap();const el=deck.querySelector('.active-card');const flipped=el?.classList.toggle('flipped');$('#flip').textContent=flipped?'Show front':'Flip card';if(el)el.setAttribute('aria-label',flipped?'Flip card to show its front':'Read '+drawRows[page].name+'’s story')};
+$('#flip').onclick=()=>{const el=deck.querySelector('.active-card');const flipped=el?.classList.toggle('flipped');$('#flip').textContent=flipped?'Show front':'Flip card';if(el)el.setAttribute('aria-label',flipped?'Flip card to show its front':'Read '+drawRows[page].name+'’s story')};
 function showCard(first,resuming=false){
   // A restored held pack can bypass advance() after the campaign closes.
   action.hidden=false;tryPractice.hidden=true;
   $('.stage').classList.remove('shop-empty','practice-offer');
   const s=drawRows[page];
-  if(openingOwned)window.pawShop?.recordProgress?.(page);
+  const remote=accountView&&!practice;
+  if(openingOwned&&!remote)window.pawShop?.recordProgress?.(page);
   const canScore=!window.pawCampaign||window.pawCampaign.isOpen();
-  if(!practice&&(canScore||openingOwned)){persist(s,resuming);window.pawCampaign?.onReveal(s,{collectAfterClose:openingOwned});}
+  if(remote)readCollection();
+  else if(!practice&&(canScore||openingOwned)){persist(s,resuming);window.pawCampaign?.onReveal(s,{collectAfterClose:openingOwned});}
   else{practice=true;$('.stage').classList.add('practice');}
-  $('.stage').classList.toggle('late-held',!practice&&!canScore);
+  $('.stage').classList.toggle('late-held',!remote&&!practice&&!canScore);
   pack.classList.add('torn');deck.hidden=false;deck.classList.remove('dragging','committing');deck.style.removeProperty('--pull');
-  const next=drawRows[page+1];
-  deck.innerHTML=(next?'<div class="deck-back">'+cardback+'</div><div class="peek-card" aria-hidden="true">'+card(next,page+1,false)+'</div>':'')+'<button class="card active-card'+(first?' enter':'')+'" data-card="'+page+'" data-case="'+esc(s.id)+'" aria-label="Read '+esc(s.name)+'’s story"><span class="rotator">'+card(s,page,false,'face')+cardback+'</span></button>';
-  deck.dataset.nextCase=next?String(next.id):'';
+  const next=page<packSize-1,knownNext=drawRows[page+1];
+  deck.innerHTML=(next?'<div class="deck-back">'+cardback+'</div><div class="peek-card" aria-hidden="true">'+(knownNext?card(knownNext,page+1,false):cardback)+'</div>':'')+'<button class="card active-card'+(first?' enter':'')+'" data-card="'+page+'" data-case="'+esc(s.id)+'" aria-label="Read '+esc(s.name)+'’s story"><span class="rotator">'+card(s,page,false,'face')+cardback+'</span></button>';
+  const finish=window.pawPrintFinish?.(s)??(s.tone==='rose'?'holo':s.tone==='gold'?'gold':'satin');
+  deck.dataset.finish=finish==='holo'?'foil':finish==='gold'?'gold':'standard';
+  deck.dataset.nextCase=knownNext?String(knownNext.id):next?'sealed':'';
   const el=deck.querySelector('button');el.addEventListener('animationend',e=>{if(e.target.classList.contains('rotator'))el.classList.remove('enter');});
   $('#flip').hidden=false;$('#flip').textContent='Flip card';
-  action.hidden=!next;
-  action.textContent='Next card';
-  if(next)action.setAttribute('aria-label','Reveal next card');
-  $('#hint').textContent=next?'Drag down to reveal · Tap to read':'Tap to read before the recap';
+  action.hidden=false;
+  action.textContent=next?'Next card':'Show all 5';
+  action.setAttribute('aria-label',next?'Reveal next card':'Show all 5');
+  $('#hint').textContent=next?'Drag down to reveal · Tap to read':'Drag down to see all five · Tap to read';
+  deck.classList.toggle('last-face',!next);
   deck.dataset.position=`${page+1} / ${packSize}`;
   deck.querySelector('.active-card').setAttribute('aria-describedby','hint');
-  if(!next)scheduleRecap();
   $('#live').textContent=s.name+' revealed. Card '+(page+1)+' of '+packSize+(practice?'. Practice only.':'');
 }
-// Give the last face a full reading beat each time the visitor returns.
-let recapTimer=0,recapFrame=0,finished=false;
-function cancelRecap(){
-  clearTimeout(recapTimer);
-  cancelAnimationFrame(recapFrame);
-}
-function scheduleRecap(){
-  cancelRecap();
-  if(page!==packSize-1||document.body.dataset.screen!=='rip'||dialog.open||document.hidden)return;
-  if(finished){
-    if(recap.hidden)showRecap(false);
-    return;
+// Returning from Collection restores the completed spread, never advances a
+// card. Only a deliberate final pull or the equivalent button ends the pack.
+let finished=false;
+new MutationObserver(()=>{
+  if(document.body.dataset.screen==='rip'&&finished&&recap.hidden)showRecap(false);
+}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
+
+function showAllocation(rows){
+  const recipients=new Map();
+  for(const row of rows){
+    const id=String(row.id);
+    const group=recipients.get(id)||{name:row.name,count:0};
+    group.count++;recipients.set(id,group);
   }
-  // Begin counting only after the face has had a chance to paint. A slow
-  // renderer or a background tab must not use up the viewing interval.
-  recapFrame=requestAnimationFrame(()=>{
-    recapFrame=requestAnimationFrame(()=>{
-      recapTimer=setTimeout(finishReading,4500);
-    });
+  const items=[...recipients].map(([id,{name,count}])=>
+    `<li data-case="${esc(id)}"><span>${esc(name)}${count>1?` <small>×${count}</small>`:''}</span><b>C$${count}</b></li>`
+  ).join('');
+  split.innerHTML=`<h3>How the C$5 is split</h3><ul id="amounts">${items}</ul>
+    <p>C$1 per card · Demo only. No money was sent.</p>`;
+}
+// Replace the old collapsible example with a permanently visible breakdown.
+if(split.tagName==='DETAILS'){
+  const section=document.createElement('section');
+  section.id='split';split.replaceWith(section);split=section;
+}
+split.setAttribute('aria-label','Demo allocation');
+split.innerHTML='<ul id="amounts"></ul>';
+
+// The same selectable grid lives on the table for a completed pack and
+// returns to the ordinary document flow for the collection route.
+const binderHome=recap.parentElement;
+let spreadAnimations=[];
+function finishSpread(){
+  for(const animation of spreadAnimations)animation.cancel();
+  spreadAnimations=[];
+  recap.classList.remove('dealing');
+}
+function spreadFrom(lastFace){
+  if(quietMotion.matches||!lastFace?.width)return;
+  const faces=[...recap.querySelectorAll('#grid .printed')];
+  if(faces.length!==packSize)return;
+  recap.classList.add('dealing');
+  // Keep the real buttons in their final hit boxes. Only their printed faces
+  // move, and the fifth face carries directly from the last reveal.
+  faces.forEach((button,index)=>{
+    const image=button.querySelector('img'),target=button.getBoundingClientRect();
+    const start=displacement(lastFace,target),last=index===faces.length-1;
+    const frames=last?[{transform:start},{transform:'none'}]:[
+      {transform:start,opacity:0},
+      {offset:.32,opacity:0},
+      {offset:.77,opacity:1},
+      {transform:'none',opacity:1}
+    ];
+    spreadAnimations.push(image.animate(frames,{duration:last?565:515,
+      delay:last?0:55+index*42,easing:motionEase,fill:'both'}));
   });
+  for(const node of recap.querySelectorAll(':scope > :not(#grid),.print-slot small')){
+    spreadAnimations.push(node.animate([{opacity:0,transform:'translateY(7px)'},{opacity:1,transform:'none'}],
+      {duration:230,delay:390,easing:motionEase,fill:'both'}));
+  }
+  const batch=spreadAnimations;
+  Promise.all(batch.map(a=>a.finished.catch(()=>{}))).then(()=>{if(batch===spreadAnimations)finishSpread();});
 }
-function finishReading(){
-  if(dialog.open||document.hidden||document.body.dataset.screen!=='rip'||page!==packSize-1)return;
-  if(drag){scheduleRecap();return;}
-  showRecap(false);
+function spreadOrigin(){
+  const r=deck.getBoundingClientRect();
+  const pull=parseFloat(deck.style.getPropertyValue('--pull'))||0;
+  const amount=Math.min(.2,pull/Math.max(1,r.height));
+  return {left:r.left+r.width*amount/2,top:r.top+r.height*amount*.91,
+    width:r.width*(1-amount),height:r.height*(1-amount)};
 }
-new MutationObserver(scheduleRecap).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
-document.addEventListener('visibilitychange',scheduleRecap);
 function showRecap(collection){
-  cancelRecap();
+  finishSpread();
+  const lastFace=!collection&&!finished?spreadOrigin():null;
+  (collection?binderHome:ripStage).append(recap);
   recap.hidden=false;
   readCollection();
   $('#recap-label').textContent=collection?collectionCount()+' collected':practice?'Practice · No cards saved':'Field Notes · Series 01';
   $('#recap-title').textContent=collection?'My collection':'Your five cards';
   $('#reset').textContent=collection&&page>=0&&!finished?'Return to pack':practice?'Practice again':'Open another pack';
-  $('#campaign-profile').hidden=!collection&&practice;
+  $('#campaign-profile').hidden=!!accountView||(!collection&&practice);
   if(!collection){
     finished=true;
+    deck.hidden=true;controls.hidden=true;$('#hint').hidden=true;
     if(openingOwned){openingOwned=false;window.pawShop?.finishPack?.();}
   }
-  const rows=collection?stories:drawRows;
+  const rows=collection?stories.map((_,i)=>visibleStory(i)):drawRows;
   $('#grid').innerHTML=rows.map((s,i)=>{
     const id=String(s.id),serial=String(catalogIndex.get(id)+1).padStart(3,'0');
     if(collection&&!owned.has(id))return `<span class="locked-print" aria-label="Card ${serial}, not collected">${serial}</span>`;
     const count=copies.get(id)?.count||1;
-    if(count===1||(!collection&&practice))return card(s,i);
+    if(!collection||count===1)return card(s,i);
     return `<div class="print-slot">${card(s,i)}<small>${count} copies</small></div>`;
   }).join('');
-  split.hidden=collection||practice;
-  $('#amounts').innerHTML=drawRows.map(s=>'<li><span>'+esc(s.name)+'</span><b>C$1</b></li>').join('');
-  window.pawCampaign?.renderProfile(collection);
+  split.hidden=collection;
+  if(!collection)showAllocation(drawRows);
+  if(!accountView)window.pawCampaign?.renderProfile(collection);
   if(!collection){
     const heading=$('#recap-title');
     heading.tabIndex=-1;heading.focus({preventScroll:true});
   }
-  if(collection)window.scrollTo(0,0);
-  else recap.scrollIntoView({block:'start'});
+  window.scrollTo(0,0);
+  if(!collection)spreadFrom(lastFace);
 }
 const tryPractice=document.createElement('button');
 tryPractice.id='practice-pack';tryPractice.className='primary';tryPractice.hidden=true;tryPractice.textContent='Try a practice pack';
@@ -230,21 +341,40 @@ function updatePackStart(){
   const held=window.pawShop?.canOpen()===true;
   const ready=practice||held||!window.pawShop;
   action.hidden=!ready;
-  action.disabled=!ready||(!practice&&phase==='upcoming');
-  tryPractice.hidden=ready||phase!=='ended';
+  action.disabled=!ready||(!accountView&&!practice&&phase==='upcoming');
+  tryPractice.hidden=!!accountView||ready||phase!=='ended';
   $('.stage').classList.toggle('practice-offer',!tryPractice.hidden);
   action.textContent='Open without dragging';
   action.setAttribute('aria-label',practice?'Open practice pack without dragging':'Open pack without dragging');
   $('#hint').textContent=ready?'Pull the gold tab to the left':'';
 }
-function advance(){
+async function advance(){
   if(busy||dialog.open)return;
   const phase=window.pawCampaign?.getSummary().phase||'open';
-  if(page===-1&&!practice&&(phase==='upcoming'||(phase==='ended'&&window.pawShop?.canOpen()!==true)))return;
-  if(page===packSize-1)return;
+  if(!accountView&&page===-1&&!practice&&(phase==='upcoming'||(phase==='ended'&&window.pawShop?.canOpen()!==true)))return;
+  if(page===packSize-1){showRecap(false);return;}
   const keyboard=document.activeElement.matches(':focus-visible')&&ripStage.contains(document.activeElement);
-  const first=page===-1;
-  if(first){
+  const first=page===-1,generation=ripGeneration;
+  if(accountView&&!practice){
+    busy=true;action.disabled=true;$('#flip').disabled=true;
+    deck.classList.remove('dragging');deck.style.removeProperty('--pull');
+    clearPeel();
+    const position=page+2;
+    const message=position===1?'Opening your account pack…':'Revealing card '+position+'…';
+    $('#hint').textContent=$('#live').textContent=message;
+    try{
+      const rows=await window.pawShop.revealPosition(position);
+      if(generation!==ripGeneration)return;
+      publishFaces(rows);openingOwned=true;
+      action.hidden=false;tryPractice.hidden=true;
+    }catch{
+      if(generation!==ripGeneration)return;
+      busy=false;action.disabled=false;$('#flip').disabled=false;
+      $('#hint').textContent=$('#live').textContent='Couldn’t confirm this card. Try the same reveal again.';
+      action.textContent='Retry reveal';action.setAttribute('aria-label','Retry reveal');
+      action.focus({preventScroll:true});return;
+    }
+  }else if(first){
     // The shop owns the paid allocation. Never replace a missing paid draw
     // at tear time or consume its inventory before the five IDs resolve.
     if(drawRows.length!==packSize)return;
@@ -261,12 +391,14 @@ function advance(){
   else pack.classList.add('opening');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const unlock=()=>{
+    if(generation!==ripGeneration)return;
     busy=false;action.disabled=false;$('#flip').disabled=false;
     deck.removeAttribute('inert');deck.classList.remove('arriving');
     if(keyboard&&!dialog.open&&document.activeElement===document.body&&document.body.dataset.screen==='rip')deck.querySelector('.active-card')?.focus({preventScroll:true});
   };
   $('#flip').disabled=true;deck.inert=true;
   setTimeout(()=>{
+    if(generation!==ripGeneration)return;
     page++;pack.classList.remove('opening');clearPeel();showCard(first);
     if(!first||reduced){unlock();return;}
     // The very first tap on the emerging face must reach the story.
@@ -278,11 +410,18 @@ function advance(){
 }
 action.onclick=()=>advance();$('#binder').onclick=()=>showRecap(true);
 function resetPack({advance:open=false,force=false}={}){
-  if(busy||(!force&&page>=0&&page<packSize-1))return false;
-  finish(null,true);clearPeel();cancelRecap();
+  if(!force&&(busy||(page>=0&&page<packSize-1)))return false;
+  ripGeneration++;busy=false;
+  if(dialog.open)dialog.close();
+  pack.hidden=false;pack.classList.remove('opening');
+  deck.inert=false;deck.classList.remove('arriving','committing','dragging');
+  deck.style.removeProperty('--pull');delete deck.dataset.nextCase;
+  $('#flip').disabled=false;$('#rip-award').hidden=true;
+  finish(null,true);clearPeel();finishSpread();
   finished=false;page=-1;practice=false;openingOwned=false;drawRows=[];
+  controls.hidden=false;$('#hint').hidden=false;
   ripStage.classList.remove('practice','late-held');
-  $('#flip').hidden=true;recap.hidden=true;split.open=false;
+  $('#flip').hidden=true;recap.hidden=true;
   deck.hidden=true;deck.innerHTML='';delete deck.dataset.position;
   pack.classList.remove('torn');updatePackStart();
   if(open)advance();
@@ -293,8 +432,8 @@ function resetPack({advance:open=false,force=false}={}){
 window.pawStagePractice=()=>{
   if(busy||dialog.open||openingOwned||window.pawShop?.currentProgress?.()||(page>=0&&!finished))return false;
   if(!resetPack())return false;
-  if(!window.pawSetPackDraw(randomIds()))return false;
   practice=true;
+  if(!window.pawSetPackDraw(randomIds())){practice=false;return false;}
   window.pawShop?.showPractice?.();
   ripStage.classList.remove('shop-empty');
   ripStage.classList.add('practice','pack-staged');
@@ -314,9 +453,36 @@ $('#reset').onclick=()=>{
   if(window.pawShop?.selectNext)window.pawShop.selectNext();
   else resetPack({force:true});
 };
+// A previously initialized canvas can still contain the old deck while new
+// textures decode. Keep the functional DOM wrapper until a fresh sealed frame.
+// Swap renderers atomically. Fading the DOM opacity here would briefly paint
+// two different wrappers and two seam targets over one another.
+pack.style.transitionProperty='transform';
+let frameWatch=null;
+function showSealedImmediately(){
+  frameWatch?.disconnect();
+  const canvas=ripStage.querySelector('.rip3d-canvas');
+  if(!canvas||ripStage.dataset.rip3d!=='ready')return;
+  ripStage.setAttribute('data-awaiting-pack','');
+  pack.style.setProperty('opacity','1','important');
+  pack.style.pointerEvents='auto';
+  const layers=[canvas,...ripStage.querySelectorAll('.rip3d-seam-cue,.rip3d-seam-sensor')];
+  for(const layer of layers)layer.style.visibility='hidden';
+  frameWatch=new MutationObserver(records=>{
+    const fresh=records.some(record=>record.target===canvas&&record.attributeName==='data-state');
+    if(canvas.isConnected&&!fresh&&!pack.classList.contains('opening')&&!pack.classList.contains('torn'))return;
+    if(canvas.isConnected&&canvas.dataset.state!=='sealed'&&!pack.classList.contains('opening')&&!pack.classList.contains('torn'))return;
+    frameWatch.disconnect();frameWatch=null;
+    ripStage.removeAttribute('data-awaiting-pack');
+    pack.style.removeProperty('opacity');pack.style.removeProperty('pointer-events');
+    for(const layer of layers)layer.style.removeProperty('visibility');
+  });
+  frameWatch.observe(canvas,{attributes:true,attributeFilter:['data-state']});
+  frameWatch.observe(ripStage,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-rip3d']});
+}
 window.pawResetPack=resetPack;
 window.pawRefreshPack=updatePackStart;
-$('#hide-split').onclick=()=>{split.open=false;split.querySelector('summary').focus({preventScroll:true})};
+
 const ripStage=$('.stage'), tearCommit=.72, peekCommit=.22;
 let drag=null,suppress=0;
 function clearPeel(){
@@ -332,7 +498,7 @@ function beginDrag(e,start,target,width){
 }
 ripStage.addEventListener('pointerdown',e=>{
   if(page!==-1||e.target.closest('button,a,input,summary')||(action.disabled&&tryPractice.hidden))return;
-  const webgl=ripStage.dataset.rip3d==='ready';
+  const webgl=ripStage.dataset.rip3d==='ready'&&!ripStage.hasAttribute('data-awaiting-pack');
   const seam=webgl?window.pawRip3d?.getSeamBounds():pack.querySelector('.seal').getBoundingClientRect();
   if(!seam)return;
   const width=seam.right-seam.left;
@@ -366,10 +532,12 @@ function track(e){
     pack.style.setProperty('--tear',String(d.progress));
     pack.style.setProperty('--seam-x',-travel*d.progress+'px');
     pack.style.setProperty('--seam-y',Math.min(0,Math.max(-42,dy*.24-20*d.progress))+'px');
-  }else if(d.axis==='peek'&&page<packSize-1){
+  }else if(d.axis==='peek'&&page<packSize){
     const distance=Math.max(0,Math.min(d.width-24,dy));
     d.progress=distance/d.width;
-    deck.classList.add('dragging');deck.style.setProperty('--pull',distance+'px');
+    const pull=page===packSize-1?Math.min(distance*.55,d.width*.2):distance;
+    deck.classList.add('dragging');deck.style.setProperty('--pull',pull+'px');
+    if(page===packSize-1)deck.style.setProperty('--last-scale',String(1-pull/d.width));
   }
 }
 function finish(e,cancel){
@@ -383,15 +551,35 @@ function finish(e,cancel){
   }
   if(!pack.classList.contains('opening'))clearPeel();
   if(!deck.classList.contains('committing'))deck.style.removeProperty('--pull');
+  deck.style.removeProperty('--last-scale');
 }
 window.addEventListener('pointermove',track);
 window.addEventListener('pointerup',e=>finish(e,false));
 for(const type of ['pointercancel','lostpointercapture'])ripStage.addEventListener(type,e=>finish(e,true));
 window.addEventListener('blur',()=>finish(null,true));
 window.addEventListener('keydown',e=>{if(e.key==='Escape')finish(null,true);});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(!b)return;if(deck.contains(b)&&performance.now()<suppress&&e.detail!==0)return;if(b.classList.contains('flipped')){$('#flip').click();return}inspect(catalogIndex.get(b.dataset.case))});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(!b)return;if(deck.contains(b)&&performance.now()<suppress&&e.detail!==0)return;if(b.classList.contains('flipped')){$('#flip').click();return}inspect(catalogIndex.get(b.dataset.case),b)});
 
-queueMicrotask(()=>{
+// A scope transition invalidates both in-flight RPCs and already scheduled
+// animation callbacks. No guest storage is copied into an account or vice versa.
+function switchRipOwner(view){
+  ripGeneration++;busy=false;focusBefore=null;
+  if(dialog.open)dialog.close();
+  $('#detail').replaceChildren();$('#grid').replaceChildren();$('#amounts').replaceChildren();
+  $('#campaign-profile').replaceChildren();$('#live').textContent='';
+  deck.inert=false;deck.classList.remove('arriving','committing','dragging');
+  deck.style.removeProperty('--pull');pack.classList.remove('opening');
+  delete deck.dataset.nextCase;$('#flip').disabled=false;
+  accountView=view;owned.clear();copies.clear();readCollection();
+  resetPack({force:true});publishFaces([]);
+}
+function restoreAccountFaces(rows){
+  if(!accountView||!rows.length)return;
+  publishFaces(rows);openingOwned=true;page=rows.length-1;
+  showCard(false,true);action.disabled=false;
+}
+function restoreGuestFaces(){
+  if(accountView)return;
   const saved=window.pawShop?.currentProgress?.();
   if(saved&&stories.length){
     if(!drawRows.length){
@@ -405,5 +593,12 @@ queueMicrotask(()=>{
     const target=deck.querySelector('.active-card')||(!action.hidden&&!action.disabled?action:!tryPractice.hidden?tryPractice:$('.rip-empty a'));
     target?.focus({preventScroll:true});
   }
+}
+// Deferred account bootstrap begins before DOMContentLoaded. Do not replay
+// a guest face while a configured session is being identified.
+function startOpening(){
+  if(!accountView&&!openingOwned)restoreGuestFaces();
   openLinkedStory();
-});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startOpening,{once:true});
+else queueMicrotask(startOpening);

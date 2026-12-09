@@ -8,13 +8,13 @@ body[data-screen=rip] #rip-view .stage {
   gap:0;
   color:#fff1d6;
   background:
-    radial-gradient(ellipse 32% 5% at 50% 76%,#020607cb,transparent 80%),
-    radial-gradient(ellipse 48% 15% at 50% 76%,#9ba77342,transparent 80%),
-    radial-gradient(ellipse 53% 57% at 48% 39%,#345c47 0%,#173c2d 43%,transparent 85%),
-    linear-gradient(#08130f,#10291f 61%,#193229 63%,#08140f 100%);
+    radial-gradient(ellipse 32% 5% at 50% 77%,#0009,transparent 80%),
+    radial-gradient(ellipse 44% 13% at 50% 76%,#89966932,transparent 80%),
+    radial-gradient(ellipse 45% 52% at 50% 43%,#193b30 0%,#0a201a 43%,transparent 92%),
+    linear-gradient(#030807,#07120f 61%,#0b1915 63%,#030806 100%);
 }
 .table-surface {
-  position:absolute;inset:62% -75% -90%;z-index:-1;pointer-events:none;
+  opacity:.42;position:absolute;inset:62% -75% -90%;z-index:-1;pointer-events:none;
   transform-origin:50% 0;transform:perspective(380px) rotateX(66deg);
   background:repeating-linear-gradient(90deg,#dddeae18 0 1px,transparent 1px 104px),
              repeating-linear-gradient(0deg,#dddeae16 0 1px,transparent 1px 84px);
@@ -85,28 +85,7 @@ body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
   background-size:220% 100%;background-position:var(--light,65%) center;
 }
 #grid .foil-print:hover{--light:35%}
-#inspect{width:min(960px,calc(100% - 28px));padding:clamp(20px,4vw,48px);max-height:94dvh;overscroll-behavior:contain}
-#inspect::backdrop{background:#020a0dda;backdrop-filter:blur(7px)}
-#inspect #close{z-index:4;min-width:44px;min-height:44px;background:var(--paper)}
-#inspect #detail{margin:0;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:calc(2 * var(--paw-gap))}
-#inspect #detail p:not(.eyebrow){line-height:1.6}
-.inspect-print{perspective:1100px;text-align:center;min-width:0}
-.inspect-turn{
-  position:relative;aspect-ratio:5/7;width:min(100%,46dvh);margin:0 auto 12px;
-  transform-style:preserve-3d;transform:rotateX(var(--pitch,0deg)) rotateY(calc(var(--yaw,0deg) + var(--side,0deg)));
-  transition:transform .28s ease-out;touch-action:pan-y;
-}
-.inspect-turn.is-back{--side:180deg}
-.inspect-turn>*{position:absolute;inset:0;backface-visibility:hidden;box-shadow:0 8px 24px #15281d40}
-.inspect-turn .card-back{transform:rotateY(180deg)}
-#inspect #share-fallback{width:100%}
-@media(max-width:650px){
-  #inspect #detail{grid-template-columns:1fr;gap:var(--paw-gap)}
-  #inspect{padding:48px var(--paw-gutter) var(--paw-gap)}
-  .inspect-turn{width:min(68vw,42dvh)}
-  #inspect #detail .eyebrow{margin:0}
-  body[data-screen=rip] #rip-award{top:64px}
-}
+@media(max-width:650px){body[data-screen=rip] #rip-award{top:64px}}
 @media(max-height:600px){
   body[data-screen=rip] #rip-view .stage{padding-block:54px 12px;--pouch:min(62vw,36svh);--print:min(60vw,36svh)}
   .rip-controls{margin-top:22px}
@@ -128,28 +107,10 @@ body[data-screen=rip] #rip-award{top:18px;pointer-events:none;font-size:11px}
 .stage:has(#deck:not([hidden])) .rip-controls{margin-top:16px;gap:8px}
 .stage #deck .active-card{cursor:pointer}
 .stage #deck.dragging .active-card{cursor:grabbing}
-#inspect{touch-action:pan-y;max-width:calc(100vw - 36px);max-height:calc(100dvh - 64px)}
 #recap-title:focus{outline:none}
-
-/* Use the same paper, ink, display type and control geometry as the shop.
-   On the table the surface is dark, so its controls use a lighter keyline. */
-#inspect{background:var(--paper);color:var(--ink);border:1px solid var(--paw-rule);border-radius:var(--paw-corner)}
-#inspect .eyebrow,#recap .eyebrow{color:var(--soft)}
-#inspect #detail a.primary{margin-right:6px}
-body[data-screen=rip] #rip-view #recap{
-  min-height:100svh;
-}
+#recap .eyebrow{color:var(--soft)}
 #recap .printed:hover{outline-color:var(--ink)}
 #recap .printed:focus-visible{outline-color:#965619}
-@media(max-width:740px){
-  body[data-screen=rip] #recap #grid{
-    grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
-    width:min(100%,34svh);margin:20px auto;
-  }
-  body[data-screen=rip] #recap #grid>:last-child:nth-child(odd){
-    grid-column:1/-1;justify-self:center;width:calc((100% - 12px)/2);
-  }
-}
 
 /* The gesture sits immediately below the object. Tappable alternatives use
    the same type and focus ring without competing with the brass tab. */
@@ -212,7 +173,6 @@ body[data-screen=collection] #grid{grid-template-columns:repeat(5,minmax(0,1fr))
   #rip-view .stage #deck::before{bottom:calc(100% + 4px)}
 }
 
-body[data-screen=rip]:has(#recap:not([hidden])){background:var(--parchment)}
 body[data-screen=rip] #rip-view #recap{max-width:calc(1184px + 2 * var(--paw-gutter));padding-block:clamp(28px,5svh,54px)}
 #recap #grid{gap:var(--paw-gap)}
 #recap #grid .printed{box-shadow:0 2px 3px #132d241a,0 8px 17px #132d2421}
@@ -233,3 +193,220 @@ body[data-screen=collection] #campaign-profile .campaign-profile-line>span:first
 #rip-view #recap #split summary{font:var(--paw-control)}
 #rip-view #recap #reset{border-color:var(--paw-rule)}
 #rip-view #recap .campaign-profile-line{border-color:var(--paw-rule);color:var(--soft)}
+
+/* End the draw on the same lit surface. Keep the pack rail, navigation,
+   viewport origin and table horizon fixed as the five prints take their seats. */
+body[data-screen=rip]:has(#recap:not([hidden])){background:#030806}
+.stage:has(>#recap:not([hidden]))>:is(#deck,#rip-3d,.rip-controls,#hint,#rip-award){
+  visibility:hidden;position:absolute;pointer-events:none;
+}
+.stage:has(>#recap:not([hidden]))::after{display:none}
+body[data-screen=rip] #rip-view .stage>#recap{
+  --spread-gap:clamp(10px,1.35vw,23px);
+  --spread-width:min(100%,calc(5 * min(17vw,35svh) + 4 * var(--spread-gap)));
+  position:relative;z-index:2;min-height:0;max-width:none;width:100%;
+  margin:0;padding:0;color:#fff6df;text-align:center;
+}
+@media(min-width:741px){
+  body[data-screen=rip] #rip-view .rip-surface:has(#pack-rail:not([hidden])) .stage>#recap{
+    padding-left:clamp(138px,13vw,192px);padding-right:2vw;
+  }
+}
+.stage #recap #recap-label{color:#e3c88e;margin:0 0 7px}
+.stage #recap #recap-title{color:#fff7e6;font-size:clamp(30px,4.4svh,46px)}
+.stage #recap #grid{
+  width:var(--spread-width);margin:clamp(18px,4svh,44px) auto 18px;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--spread-gap);
+  align-items:start;isolation:isolate;
+}
+.stage #recap #grid>.print-slot{width:100%;min-width:0}
+.stage #recap #grid .print-slot small{color:#e4d4af}
+.stage #recap #grid .printed{
+  box-shadow:0 2px 1px #020604,0 9px 18px #0007,0 22px 40px #0004;
+  transition:transform .19s ease,box-shadow .19s ease;
+}
+.stage #recap #grid .printed:is(:hover,:focus-visible){
+  outline:2px solid #f6d08a;outline-offset:3px;transform:translateY(-3px);
+}
+.stage #recap.dealing #grid .printed{
+  overflow:visible;box-shadow:none;transform:none;outline:0;
+}
+.stage #recap.dealing #grid .printed img{border-radius:inherit;filter:drop-shadow(0 10px 12px #0008)}
+.stage #recap.dealing #grid .printed::after{display:none}
+.stage #recap.dealing #grid>:last-child{z-index:2}
+.stage #recap #campaign-profile{display:none}
+#rip-view .stage #recap #split{
+  margin:10px auto 0;padding:0;max-width:26rem;background:transparent;border:none;color:#e1d5b9;
+}
+#rip-view .stage #recap #split summary{
+  width:fit-content;margin:auto;padding:7px 10px;font:500 13px/1.4 var(--paw-ui);
+}
+#rip-view .stage #recap #split[open] .split-inner{
+  background:var(--paper);color:var(--ink);padding:12px 20px;border-radius:var(--paw-corner);text-align:left;
+}
+#rip-view .stage #recap>p:last-child{
+  display:flex;justify-content:center;align-items:center;gap:12px;margin:14px 0 0;
+}
+#rip-view .stage #recap #reset{
+  order:-1;background:var(--pressed);color:#122d22;border:1px solid #bc904b;
+  box-shadow:inset 0 1px #fff2c2,0 2px #78572b;
+}
+#rip-view .stage #recap>p:last-child a.primary{
+  color:#efd69d;background:none;box-shadow:none;border:1px solid #dabe844f;
+}
+@media(max-width:740px) and (orientation:portrait){
+  body[data-screen=rip] #rip-view .stage>#recap{
+    --spread-gap:clamp(8px,2.6vw,14px);
+    --spread-width:min(100%,calc(3 * min(29vw,17.8svh) + 2 * var(--spread-gap)));
+  }
+  .stage #recap #grid{grid-template-columns:repeat(6,minmax(0,1fr));margin:21px auto 14px}
+  .stage #recap #grid>*{grid-column:span 2}
+  .stage #recap #grid>:nth-child(4){grid-column:2/span 2}
+  #rip-view .stage #recap>p:last-child{gap:8px;margin-top:10px}
+  #rip-view .stage #recap>p:last-child :is(#reset,a.primary){padding:10px 12px;font-size:14px}
+}
+@media(orientation:landscape) and (max-height:600px){
+  body[data-screen=rip] #rip-view .stage>#recap{--spread-width:min(100%,110svh)}
+  body[data-screen=rip] #rip-view .rip-surface:has(#pack-rail:not([hidden])) .stage>#recap{padding-left:136px}
+  .stage #recap #recap-label{display:none}
+  .stage #recap #recap-title{font-size:24px}
+  .stage #recap #grid{margin:10px auto 4px}
+  #rip-view .stage #recap>p:last-child,#rip-view .stage #recap #split{margin-top:2px}
+}
+
+/* A transparent native dialog keeps keyboard isolation while the selected
+   print moves across the existing table. Only the story sheet has glass. */
+html:has(#inspect[open]){overflow:hidden}
+#inspect{
+  --story-width:min(38vw,53dvh,400px);
+  width:min(960px,calc(100vw - 64px));max-width:none;max-height:none;
+  padding:0;border:0;background:transparent;color:#fff6df;box-shadow:none;
+  overflow:visible;overscroll-behavior:contain;
+}
+#inspect::backdrop{background:rgba(2,10,8,.8);backdrop-filter:blur(6px)}
+#inspect.from-table::backdrop{background:rgba(1,7,6,.21);backdrop-filter:none}
+body:has(#inspect.from-table[open]) .stage>:is(#rip-3d,#deck,#recap,.rip-controls,#hint,#rip-award){opacity:0}
+body:has(#inspect.from-table[open]) :is(#pack-rail,.game-header,.leave-table){opacity:.36}
+.story-origin{opacity:0}
+#inspect #detail{
+  margin:0;display:grid;align-items:center;justify-content:center;
+  grid-template-columns:var(--story-width) minmax(0,430px);gap:clamp(26px,4vw,60px);
+}
+.inspect-print{text-align:center;min-width:0}
+.inspect-flight{width:100%;aspect-ratio:5/7;perspective:1200px;position:relative;z-index:2}
+.inspect-turn{
+  position:relative;width:100%;height:100%;transform-style:preserve-3d;
+  transform:rotateX(var(--pitch,0deg)) rotateY(calc(var(--yaw,0deg) + var(--side,0deg)));
+  transition:transform .28s ease-out;touch-action:pan-y;
+}
+.inspect-turn.is-back{--side:180deg}
+.inspect-turn>*{position:absolute;inset:0;backface-visibility:hidden;box-shadow:0 3px 2px #0006,0 20px 52px #0009}
+.inspect-turn .card-back{transform:rotateY(180deg)}
+#inspect #detail #inspect-flip{margin:10px 0 0;color:#f5da9f;text-decoration-color:#ab8b54}
+#inspect .story-copy{
+  position:relative;isolation:isolate;min-width:0;max-height:calc(100dvh - 96px);
+  overflow:auto;overscroll-behavior:contain;padding:clamp(30px,3.1vw,48px);
+  border:1px solid #e4d19e48;border-radius:16px;
+  background:linear-gradient(125deg,#6b8f7d32,#172b2440 54%,#0e1b17a6),rgba(15,36,29,.68);
+  backdrop-filter:blur(24px) saturate(125%);-webkit-backdrop-filter:blur(24px) saturate(125%);
+  box-shadow:inset 0 1px #fff3cc25,0 24px 54px #0005;
+}
+#inspect #detail .eyebrow{color:#ecd094;margin:0 22px 14px 0}
+#inspect #detail #pet-name{color:#fff7e8;margin:0 0 18px}
+#inspect #detail .story-copy p:not(.eyebrow){color:#e6ede5;font-size:17px;line-height:1.56;margin:0 0 26px}
+#inspect #detail #share-detail{color:#f7e8cc;border:1px solid #e8d6a455;background:transparent}
+#inspect #detail .story-actions{display:flex;gap:10px;flex-wrap:wrap}
+#inspect #detail .story-actions>*{margin:0}
+#inspect #close{
+  position:absolute;top:8px;right:8px;z-index:3;display:grid;place-items:center;
+  width:44px;height:44px;padding:0;border:0;background:transparent;color:#faf2dd;font:400 26px/1 var(--paw-ui);
+}
+#inspect #close:hover,#inspect #detail #share-detail:hover{background:#fff1cf16}
+#inspect :focus-visible{outline:2px solid #f6cf83;outline-offset:3px}
+#inspect #share-fallback{width:100%;margin-top:12px}
+#inspect #detail:has(.archive-mark){grid-template-columns:minmax(0,430px)}
+#inspect .archive-mark{display:none}
+@media(max-width:700px) and (orientation:portrait){
+  #inspect{--story-width:min(63vw,35dvh);width:calc(100vw - 36px)}
+  #inspect #detail{grid-template-columns:100%;gap:8px}
+  .inspect-print{width:var(--story-width);margin:auto}
+  #inspect #detail #inspect-flip{margin:0;min-height:40px;padding:7px 12px}
+  #inspect .story-copy{padding:25px 22px 22px;max-height:calc(100dvh - var(--story-width) * 1.4 - 110px)}
+  #inspect #detail .eyebrow{margin-bottom:8px}
+  #inspect #detail #pet-name{margin-bottom:10px;font-size:clamp(32px,8vw,40px)}
+  #inspect #detail .story-copy p:not(.eyebrow){font-size:15px;line-height:1.48;margin-bottom:17px}
+  #inspect #detail .story-actions :is(a.primary,#share-detail){padding:10px 13px;font-size:14px}
+}
+@media(orientation:landscape) and (max-height:600px){
+  #inspect{--story-width:47dvh}
+  #inspect .story-copy{padding:25px;max-height:calc(100dvh - 32px)}
+  #inspect #detail #pet-name{font-size:32px;margin-bottom:10px}
+  #inspect #detail .story-copy p:not(.eyebrow){font-size:14px;margin-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  #inspect *,#rip-view .stage #recap *{animation:none!important;transition:none!important}
+}
+
+/* Price is illustrative. The spread keeps all five positions, while the
+   allocation combines repeated appeals and keeps the total visible. */
+#rip-view .stage #recap #split{
+  width:min(100%,820px);max-width:none;margin:0 auto;padding:0;
+  display:grid;justify-items:center;gap:9px;border:0;box-shadow:none;
+  background:transparent;color:#fbf4df;text-align:center;
+}
+#rip-view .stage #split h3{
+  margin:0;color:#e9ca8a;font:var(--paw-label);letter-spacing:.13em;text-transform:uppercase;
+}
+#rip-view .stage #split #amounts{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:8px 0;
+  margin:0;padding:0;width:auto;list-style:none;
+}
+#rip-view .stage #amounts li{
+  display:flex;align-items:baseline;justify-content:center;gap:10px;
+  padding:0 19px;margin:0;border:0;line-height:1.35;font-size:15px;
+}
+#rip-view .stage #amounts li+li{border-left:1px solid #e6c5804a}
+#rip-view .stage #amounts small{color:#e4cb97;font-size:.85em}
+#rip-view .stage #amounts b{color:#ffdf9e;font-variant-numeric:tabular-nums;white-space:nowrap}
+#rip-view .stage #split p{margin:0;color:#c4d1c9;font:400 13px/1.45 var(--paw-ui)}
+#rip-view .stage #recap>p:last-child{margin-top:20px}
+@media(max-width:740px) and (orientation:portrait){
+  body[data-screen=rip] #rip-view .stage>#recap{
+    --spread-width:min(100%,calc(3 * min(29vw,16svh) + 2 * var(--spread-gap)));
+  }
+  .stage #recap #grid{margin:16px auto}
+  #rip-view .stage #recap #split{gap:6px}
+  #rip-view .stage #split #amounts{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,360px);gap:5px 16px;
+  }
+  #rip-view .stage #amounts li,#rip-view .stage #amounts li+li{
+    font-size:13px;text-align:left;justify-content:space-between;gap:4px;
+    border:0;padding:0;
+  }
+  #rip-view .stage #amounts li:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;gap:10px}
+  #rip-view .stage #split p{font-size:12px}
+  #rip-view .stage #recap>p:last-child{margin-top:12px}
+}
+@media(max-height:740px) and (orientation:portrait){
+  body[data-screen=rip] #rip-view .stage>#recap{--spread-width:min(100%,42svh)}
+  .stage #recap #recap-label{display:none}
+  .stage #recap #grid{margin-block:10px}
+}
+@media(max-height:600px) and (orientation:landscape){
+  body[data-screen=rip] #rip-view .stage>#recap{--spread-width:min(100%,94svh)}
+  #rip-view .stage #recap #split{gap:3px}
+  #rip-view .stage #amounts li{padding:0 6px;font-size:12px}
+  #rip-view .stage #recap>p:last-child{margin-top:6px}
+}
+.stage:has(#pack.opening) :is(.rip-controls,#hint){visibility:hidden}
+.stage:has(>#recap:not([hidden]))>:is(.rip-controls,#hint,#rip-award){display:none!important}
+.stage #deck.last-face .active-card{
+  transform:translateY(calc(var(--pull,0px) * .41)) scale(var(--last-scale,1));
+  clip-path:none;mask-image:none;
+}
+@media(max-width:740px) and (orientation:portrait){
+  #rip-view .stage #split #amounts:not(:has(li:nth-child(3))){
+    display:flex;justify-content:center;gap:16px 30px;
+  }
+  #rip-view .stage #split #amounts:not(:has(li:nth-child(3))) li{gap:10px}
+}

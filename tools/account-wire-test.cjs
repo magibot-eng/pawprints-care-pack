@@ -1,0 +1,492 @@
+// Run with node tools/account-wire-test.cjs. Build the configured public app in a
+// scratch directory and intercept every request before DNS. The browser runs
+// the shipped Amplify SDK, including its cross-origin session and JWT exchange.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const {execFileSync} = require('node:child_process');
+const {chromium} = require(process.env.PAW_PLAYWRIGHT || 'playwright');
+
+const root = path.resolve(__dirname, '..');
+const origin = 'https://pawprints.test';
+const backend = 'https://account.test';
+const apiKey = 'local-test-publishable-key';
+const uid = 'test-reader';
+const email = 'reader@example.test';
+const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12,'0');
+const edition = {
+  id:uuid(1), title:'Field Notes', published:true, pack_api_version:2,
+  source_origin:'https://medical.spca.bc.ca', first_card_points:20,
+  starts_at:'2026-12-08T08:00:00Z', ends_at:'2026-12-18T08:00:00Z'
+};
+const requestId = uuid(2);
+const now = '2026-12-09T18:00:00Z';
+const user = {id:uid, email, name:'Reader', emailVerified:true, createdAt:now, updatedAt:now};
+const secondUser = {...user,id:'second-reader',email:'another@example.test'};
+const jarFor = id => '__Host-amplifygen3.session_token=offline-'+id;
+const encode = data => Buffer.from(JSON.stringify(data)).toString('base64url');
+const tokenFor = id => [encode({alg:'RS256', typ:'JWT'}), encode({
+  sub:id, iss:backend, aud:backend, role:'authenticated', exp:Date.parse(edition.ends_at)/1000
+}), 'dGVzdA'].join('.');
+
+function build(dir) {
+  for (const entry of ['src','data','tools/build.mjs','package.json']) {
+    fs.cpSync(path.join(root,entry), path.join(dir,entry), {recursive:true});
+  }
+  fs.symlinkSync(path.join(root,'node_modules'),path.join(dir,'node_modules'),'dir');
+  execFileSync(process.execPath,['tools/build.mjs'],{
+    cwd:dir, env:{...process.env,AMPLIFY_BACKEND_URL:backend,AMPLIFY_BACKEND_PUBLISHABLE_KEY:apiKey}
+  });
+}
+
+// Return only the requested projection. An overgenerous fixture can hide a
+// missing select column, a bad filter or a read of an unrevealed outcome.
+function select(rows, params) {
+  for (const [field,filter] of params) {
+    if (['select','order','limit','offset'].includes(field)) continue;
+    const dot = filter.indexOf('.');
+    const op = filter.slice(0,dot), value = filter.slice(dot+1);
+    rows = rows.filter(row => {
+      if (op==='eq') return String(row[field])===value;
+      if (op==='in') return value.slice(1,-1).split(',').map(x=>x.replaceAll('"','')).includes(String(row[field]));
+      if (op==='lte') return Date.parse(row[field])<=Date.parse(value);
+      if (op==='gt') return Date.parse(row[field])>Date.parse(value);
+      throw Error('Unexpected filter '+field+' '+op);
+    });
+  }
+  const offset = Number(params.get('offset')||0);
+  const columns = params.get('select');
+  assert.ok(columns && !columns.includes('*'), 'Expected explicit read columns');
+  return rows.slice(offset,offset+Number(params.get('limit')||1000)).map(row=>
+    Object.fromEntries(columns.split(',').map(name=>{
+      assert.ok(Object.hasOwn(row,name),'Unexpected projected column '+name);
+      return [name,row[name]];
+    })));
+}
+
+// mockGateway(dir, failures, dynamicOrder = false, duplicate = false)
+// dynamicOrder accepts the shop's own request UUID. The default deck contains
+// five distinct cards. duplicate uses the fixed V3 sequence A, B, A, C, A.
+// Only this Node fixture knows the future draw. The browser receives one
+// position per reveal and a single collection row per distinct card.
+function mockGateway(dir, failures, dynamicOrder=false, duplicate=false) {
+  const cases = JSON.parse(fs.readFileSync(path.join(root,'data/care-pack-edition.json'),'utf8')).rows;
+  assert.equal(cases.length,9);
+  const cards = cases.map((row,i)=>({
+    campaign_id:edition.id,card_id:uuid(100+i),source_case_id:String(row.id),
+    source_url:row.url,pet_name:row.name,approved_story:row.story,finish:'standard'
+  }));
+  const sequence=duplicate?[0,1,0,2,0]:[0,1,2,3,4];
+  const emptyOwner=()=>({profile:null,order:null,packs:[],collection:[]});
+  const state = {
+    ...emptyOwner(),signedIn:false,legacyV2:false,timeoutPosition:null,holdReveal:null,
+    orderCalls:0, revealCalls:[], signOuts:0, tokens:0, refusals:0, consents:[]
+  };
+  const owners=new Map([[uid,state],[secondUser.id,emptyOwner()]]);
+  let sessionUser=user;
+
+  async function handle(route) {
+    const request = route.request(), url = new URL(request.url());
+    const method = request.method(), headers = request.headers();
+    if (url.origin===origin) {
+      assert.equal(method,'GET');
+      const file = url.pathname==='/' ? 'index.html' : url.pathname.slice(1);
+      if (file==='favicon.ico') return route.fulfill({status:404});
+      assert.ok(['index.html','account-bootstrap.js','rip3d.js'].includes(file));
+      return route.fulfill({path:path.join(dir,'dist',file)});
+    }
+    assert.equal(url.origin,backend);
+    const cors = {
+      'access-control-allow-origin':origin,
+      'access-control-allow-credentials':'true',
+      'access-control-allow-methods':'GET,POST,PATCH,OPTIONS',
+      'access-control-allow-headers':headers['access-control-request-headers']||'*',
+      'access-control-expose-headers':'X-AmplifyGen3-Set-Session,Content-Range'
+    };
+    const reply = (data,status=200,extra={}) => route.fulfill({
+      status,headers:{...cors,...extra},contentType:'application/json',
+      body:status===204?'':JSON.stringify(data)
+    });
+    if (method==='OPTIONS') return reply(null,204);
+    assert.equal(headers.apikey,apiKey);
+    const body = request.postData() ? request.postDataJSON() : null;
+    const jar=jarFor(sessionUser.id);
+    const signed = state.signedIn && headers['x-amplifygen3-session']===jar;
+    const setJar = seconds => ({
+      'X-AmplifyGen3-Set-Session':JSON.stringify([jarFor(sessionUser.id)+'; Max-Age='+seconds+'; Path=/; Secure; HttpOnly'])
+    });
+    switch (method+' '+url.pathname) {
+      case 'POST /auth/email-otp/send-verification-otp':
+        assert.ok([email,secondUser.email].includes(body.email));
+        assert.deepEqual(body,{email:body.email,type:'sign-in'});
+        return reply({success:true});
+      case 'POST /auth/sign-in/email-otp':
+        if(body.otp==='000000')return reply({code:'INVALID_OTP',message:'Invalid code'},400);
+        sessionUser=body.email===secondUser.email?secondUser:user;
+        assert.deepEqual(body,{email:sessionUser.email,otp:'123456'});
+        state.signedIn=true;
+        return reply({user:sessionUser,token:'test-session'},200,setJar(3600));
+      case 'GET /auth/get-session':
+        return reply(signed ? {user:sessionUser,session:{id:'session',userId:sessionUser.id,expiresAt:edition.ends_at}} : null);
+      case 'GET /auth/token':
+        assert.ok(signed,'JWT exchange must carry the SDK session header');
+        state.tokens++;
+        return reply({token:tokenFor(sessionUser.id)});
+      case 'POST /auth/sign-out':
+        assert.ok(signed);
+        state.signedIn=false;
+        state.signOuts++;
+        return reply({success:true},200,setJar(0));
+    }
+    assert.ok(url.pathname.startsWith('/rest/'), 'Unexpected path '+url.pathname);
+    const table = url.pathname.slice('/rest/'.length);
+    // Capture the authenticated owner at request time. A delayed reply may
+    // cross sign-out and a subsequent sign-in from a different account.
+    const ownerId=sessionUser.id;
+    const owner=owners.get(ownerId);
+    const publicRead = method==='GET' && ['campaigns','campaign_standings'].includes(table);
+    if (!publicRead) {
+      assert.equal(headers.authorization,'Bearer '+tokenFor(ownerId));
+      if(state.revokeAtRead&&table==='rpc/reveal_pack_card_v2'){state.revokeAtRead=false;state.signedIn=false;}
+      if (!state.signedIn) {
+        state.refusals++;
+        return reply({code:'invalid_credential',message:'JWT expired'},401);
+      }
+    }
+    if (table==='profiles' && ['POST','PATCH'].includes(method)) {
+      assert.deepEqual(Object.keys(body).filter(k=>k!=='id'),['display_name']);
+      if ('id' in body) assert.equal(body.id,ownerId);
+      if (method==='PATCH') assert.equal(url.searchParams.get('id'),'eq.'+ownerId);
+      owner.profile={id:ownerId,leaderboard_opt_in:false,...owner.profile,...body};
+      return reply(null,method==='POST'?201:204);
+    }
+    if (method==='POST' && table==='rpc/set_leaderboard_consent') {
+      assert.ok(owner.profile);
+      assert.deepEqual(Object.keys(body),['p_opt_in']);
+      assert.equal(typeof body.p_opt_in,'boolean');
+      owner.profile.leaderboard_opt_in=body.p_opt_in;
+      state.consents.push(body.p_opt_in);
+      return reply(body.p_opt_in);
+    }
+    if (method==='POST' && table==='rpc/place_demo_pack_order_v2') {
+      assert.ok(owner.profile);
+      const expected=dynamicOrder?(owner.order?.request_id||body.p_request_id):requestId;
+      assert.match(expected,/^[0-9a-f-]{36}$/i);
+      assert.deepEqual(body,{p_campaign_id:edition.id,p_quantity:2,p_request_id:expected});
+      state.orderCalls++;
+      if (!owner.order) {
+        owner.order={id:uuid(3),owner_id:ownerId,campaign_id:edition.id,request_id:expected,
+          quantity:2,demo_total_cents:1000,created_at:now};
+        owner.packs=[4,5].map((n,i)=>({id:uuid(n),order_id:owner.order.id,owner_id:ownerId,
+          campaign_id:edition.id,order_position:i+1,revealed_count:0}));
+        // The database committed but the caller lost the reply. An explicit
+        // retry with the original checkout ID must recover the same order.
+        return route.abort('connectionreset');
+      }
+      return reply({order_id:owner.order.id,campaign_id:edition.id,quantity:2,
+        demo_total_cents:1000,sealed_pack_ids:owner.packs.map(p=>p.id)});
+    }
+    if (method==='POST' && table==='rpc/reveal_pack_card_v2') {
+      const pack=owner.packs.find(item=>item.id===body.p_pack_id);
+      if(!pack)return reply({code:'42501',message:'Pack not available'},403);
+      const position=body.p_position;
+      assert.deepEqual(body,{p_pack_id:pack.id,p_position:position});
+      assert.ok(Number.isInteger(position)&&position>=1&&position<=5&&position<=pack.revealed_count+1);
+      state.revealCalls.push(position);
+      const {campaign_id,card_id,...card}=cards[sequence[position-1]];
+      const first=position>pack.revealed_count;
+      let entry=owner.collection.find(row=>row.campaign_id===campaign_id&&row.card_id===card_id);
+      const isNew=first&&!entry;
+      if(isNew){
+        entry={campaign_id,card_id,owner_id:ownerId,first_pack_id:pack.id,
+          first_pack_position:position,first_acquired_at:now,points:20};
+        owner.collection.push(entry);
+      }
+      pack.revealed_count=Math.max(pack.revealed_count,position);
+      const earned=entry.first_pack_id===pack.id&&entry.first_pack_position===position?entry.points:0;
+      const result={pack_id:pack.id,position,revealed_count:pack.revealed_count,
+        new_collection_card:isNew,points_awarded_this_call:isNew?earned:0,
+        card_earned_points:earned,card:{...card,id:card_id,position}};
+      if(!state.legacyV2)result.demo_share_cents=100;
+      // Both failure modes happen after the database has committed the slot.
+      if(state.timeoutPosition===position){
+        state.timeoutPosition=null;
+        return route.abort('timedout');
+      }
+      if(state.holdReveal)await state.holdReveal();
+      return reply(result);
+    }
+    assert.equal(method,'GET');
+    const tables={
+      campaigns:[edition],profiles:owner.profile?[owner.profile]:[],
+      campaign_standings:owner.profile?.leaderboard_opt_in&&owner.collection.length?
+        [{campaign_id:edition.id,public_entry_id:uuid(9),pseudonym:owner.profile.display_name,score:owner.collection.reduce((sum,row)=>sum+row.points,0)}]:[],
+      pack_orders_v2:owner.order?[owner.order]:[],sealed_packs_v2:owner.packs,
+      collection_cards_v2:owner.collection,campaign_cards:cards,
+      collection_cards:[],point_events:[],pack_openings:[]
+    };
+    assert.ok(Object.hasOwn(tables,table),'Unexpected relation '+table);
+    if(table==='profiles'&&state.failProfile)return reply({code:'TEST_UNAVAILABLE',message:'Temporary failure'},500);
+    if (table==='profiles') assert.equal(url.searchParams.get('id'),'eq.'+ownerId);
+    if (['collection_cards','collection_cards_v2','point_events','pack_orders_v2','sealed_packs_v2'].includes(table)) {
+      assert.equal(url.searchParams.get('owner_id'),'eq.'+ownerId);
+    }
+    if (table==='campaign_cards') {
+      assert.equal(url.searchParams.get('campaign_id'),'eq.'+edition.id);
+      const filter=url.searchParams.get('card_id');
+      const ids=filter.startsWith('eq.')?[filter.slice(3)]:filter.slice(4,-1).split(',').map(x=>x.replaceAll('"',''));
+      assert.ok(ids.length&&ids.every(id=>owner.collection.some(row=>row.card_id===id)),'Read only owned card metadata');
+    }
+    if(state.legacyV2&&table==='collection_cards_v2'&&url.searchParams.get('select')?.includes('first_pack_position')){
+      return reply({code:'42703',message:'column collection_cards_v2.first_pack_position does not exist'},400);
+    }
+    const rows=select(tables[table],url.searchParams);
+    if (headers.accept?.includes('vnd.pgrst.object')) {
+      return rows.length===1?reply(rows[0]):reply({code:'PGRST116',details:'The result contains 0 rows',message:'Expected one row'},406);
+    }
+    return reply(rows);
+  }
+  return {state,route:async route=>{
+    try {await handle(route);}
+    catch(error){failures.push(error);await route.abort().catch(()=>{});}
+  }};
+}
+
+async function login(page,address=email) {
+  await page.waitForSelector('#paw-send button[type=submit]:enabled');
+  await page.fill('#paw-email',address);
+  await page.click('#paw-send button:not([type=button])');
+  await page.fill('#paw-otp','123456');
+  await page.click('#paw-verify button:not([type=button])');
+  await page.waitForFunction(()=>window.pawAccount.snapshot().canOrder);
+}
+
+async function exerciseV2(page, state) {
+  state.legacyV2=true;
+  const snapshot = () => page.evaluate(()=>window.pawAccount.snapshot());
+  await login(page);
+  assert.ok(state.tokens>0);
+  assert.equal((await snapshot()).edition.id,edition.id);
+  assert.equal(await page.isChecked('#paw-consent input[name=consent]'),false);
+  await page.fill('#paw-name','Harbour Reader');
+  await page.click('#paw-profile button:not([type=button])');
+  await page.waitForFunction(()=>window.pawAccount.snapshot().profile?.display_name==='Harbour Reader');
+  await page.fill('#paw-name','River Reader');
+  await page.click('#paw-profile button:not([type=button])');
+  await page.waitForFunction(()=>window.pawAccount.snapshot().profile?.display_name==='River Reader');
+  await page.check('#paw-consent input[name=consent]');
+  await page.click('#paw-consent button:not([type=button])');
+  await page.waitForFunction(()=>window.pawAccount.snapshot().profile?.leaderboard_opt_in);
+  assert.deepEqual(state.consents,[true]);
+
+  const order = () => page.evaluate(key=>window.pawAccount.placeOrder(2,key),requestId);
+  await assert.rejects(order());
+  await page.reload();
+  await page.waitForFunction(()=>window.pawAccount.snapshot().canOrder);
+  const result = await order();
+  assert.equal(result.demo_total_cents,1000);
+  assert.deepEqual(result.sealed_pack_ids,[uuid(4),uuid(5)]);
+  assert.equal(state.orderCalls,2);
+  assert.equal((await snapshot()).orders.length,1);
+  assert.equal((await snapshot()).packs.length,2);
+  assert.deepEqual(await page.evaluate(id=>window.pawAccount.readRevealed(id),uuid(4)),[]);
+  await assert.rejects(page.evaluate(id=>window.pawAccount.readCard(id,1),uuid(4)));
+  await assert.rejects(page.evaluate(id=>window.pawAccount.revealNext(id,2),uuid(4)));
+  assert.deepEqual(state.revealCalls,[],'A read must never open a sealed pack');
+  const first=await page.evaluate(id=>window.pawAccount.revealNext(id,1),uuid(4));
+  assert.equal(first.points_awarded_this_call,20);
+  assert.equal(first.card.id,uuid(100));
+  assert.equal(first.demo_share_cents,null);
+  await page.reload();
+  await page.waitForFunction(()=>window.pawAccount.snapshot().collection.length===1);
+  const restored=await snapshot();
+  assert.equal(restored.points,20);
+  assert.equal(restored.packs.find(pack=>pack.id===uuid(4)).revealed_count,1);
+  assert.equal(restored.collection[0].card_id,first.card.id);
+  assert.equal(restored.collection[0].first_pack_position,null);
+  const past=await page.evaluate(id=>window.pawAccount.readRevealed(id),uuid(4));
+  assert.equal(past.length,1);
+  assert.deepEqual(past[0].card,first.card);
+  assert.equal(past[0].points_awarded_this_call,0);
+  assert.equal(past[0].card_earned_points,20);
+  assert.equal(past[0].demo_share_cents,null);
+  await assert.rejects(page.evaluate(id=>window.pawAccount.readCard(id,2),uuid(4)));
+  assert.ok(state.revealCalls.every(position=>position===1));
+  assert.ok(!JSON.stringify(await snapshot()).includes(uuid(101)));
+  await page.uncheck('#paw-consent input[name=consent]');
+  await page.click('#paw-consent button:not([type=button])');
+  await page.waitForFunction(()=>window.pawAccount.snapshot().profile?.leaderboard_opt_in===false);
+  assert.deepEqual(state.consents,[true,false]);
+  state.failProfile=true;
+  await page.click('#paw-refresh');
+  await page.locator('.paw-account-feedback[data-tone=error]').waitFor();
+  assert.equal((await snapshot()).signedIn,true);
+  state.failProfile=false;
+  await page.click('#paw-refresh');
+  await page.waitForFunction(()=>!window.pawAccount.snapshot().error&&!document.querySelector('#paw-refresh').disabled);
+  assert.equal((await snapshot()).orders.length,1);
+  const signedOut=page.waitForResponse(response=>response.url().endsWith('/auth/sign-out'));
+  await page.click('#paw-signout');
+  await signedOut;
+  await page.waitForSelector('#paw-email');
+  assert.equal(state.signOuts,1);
+  const cleared=await snapshot();
+  assert.equal(cleared.signedIn,false);
+  for(const field of ['orders','packs','collection']) assert.deepEqual(cleared[field],[]);
+  await page.reload();
+  await page.waitForSelector('#paw-email');
+  assert.equal((await snapshot()).signedIn,false);
+
+  // Simulate the gateway refusing a cached JWT. The SDK checks the underlying
+  // session, sees it was revoked and must not advance or retain an open pack.
+  await login(page);
+  await page.evaluate(id=>window.pawAccount.readRevealed(id),uuid(4));
+  state.revokeAtRead=true;
+  await assert.rejects(page.evaluate(id=>window.pawAccount.readCard(id,1),uuid(4)));
+  await page.waitForSelector('#paw-email');
+  assert.ok(state.refusals>0);
+  assert.deepEqual((await snapshot()).packs,[]);
+
+  // Explicit refresh must also detect revocation before any JWT refusal.
+  await login(page);
+  assert.equal((await snapshot()).orders.length,1);
+  state.signedIn=false;
+  await page.click('#paw-refresh');
+  await page.waitForSelector('#paw-email');
+  const expired=await snapshot();
+  assert.equal(expired.signedIn,false);
+  assert.equal(expired.points,0);
+  for (const field of ['orders','packs','collection']) assert.deepEqual(expired[field],[]);
+}
+
+async function exerciseV3(page,state) {
+  const snapshot=()=>page.evaluate(()=>window.pawAccount.snapshot());
+  await login(page);
+  const order=()=>page.evaluate(id=>window.pawAccount.placeOrder(2,id),requestId);
+  await assert.rejects(order());
+  const {sealed_pack_ids:[pack,other]}=await order();
+  const reveal=position=>page.evaluate(([id,pos])=>window.pawAccount.revealNext(id,pos),[pack,position]);
+  const expectedCards=[100,101,100,102,100].map(uuid);
+  const expectedAwards=[20,20,0,20,0];
+
+  // Lose the reply for a point-earning position. Retrying must recover the
+  // original award without granting more points or exposing the next slot.
+  state.timeoutPosition=2;
+  for(let position=1;position<=5;position++){
+    if(position===2){
+      await assert.rejects(reveal(position));
+      assert.equal(state.packs[0].revealed_count,2);
+      assert.equal(state.collection.length,2);
+    }
+    const result=await reveal(position);
+    const thisCall=position===2?0:expectedAwards[position-1];
+    assert.equal(result.card.id,expectedCards[position-1]);
+    assert.equal(result.position,position);
+    assert.equal(result.revealed_count,position);
+    assert.equal(result.demo_share_cents,100);
+    assert.equal(result.new_collection_card,thisCall>0);
+    assert.equal(result.points_awarded_this_call,thisCall);
+    assert.equal(result.card_earned_points,expectedAwards[position-1]);
+    if(position<5)await assert.rejects(page.evaluate(([id,pos])=>window.pawAccount.readCard(id,pos),[pack,position+1]));
+  }
+  assert.deepEqual(state.revealCalls,[1,2,2,3,4,5]);
+  assert.equal(state.packs[1].revealed_count,0);
+
+  await page.reload();
+  await page.waitForFunction(()=>window.pawAccount.snapshot().canOrder);
+  const restored=await snapshot();
+  assert.equal(restored.points,60);
+  assert.equal(restored.collection.length,3);
+  assert.deepEqual(restored.collection.map(row=>[row.card_id,row.first_pack_id,row.first_pack_position,row.points]).sort(),
+    [[uuid(100),pack,1,20],[uuid(101),pack,2,20],[uuid(102),pack,4,20]]);
+  const replay=await page.evaluate(id=>window.pawAccount.readRevealed(id),pack);
+  assert.deepEqual(replay.map(row=>row.card.id),expectedCards);
+  assert.deepEqual(replay.map(row=>row.position),[1,2,3,4,5]);
+  assert.deepEqual(replay.map(row=>row.card_earned_points),expectedAwards);
+  assert.ok(replay.every(row=>row.demo_share_cents===100&&row.points_awarded_this_call===0&&!row.new_collection_card));
+  assert.equal(replay.reduce((sum,row)=>sum+row.demo_share_cents,0),500);
+  assert.equal((await snapshot()).points,60);
+
+  // Verify the account history controls present all five slots in their issued
+  // order, including the two repeat appearances with zero original points.
+  await page.click('#paw-account details summary');
+  await page.click('[data-replay="'+pack+'"]');
+  const history=page.locator('#paw-account .account-replay li');
+  await history.nth(4).waitFor();
+  assert.equal(await history.count(),5);
+  for(const [index,row] of replay.entries()){
+    const item=history.nth(index);
+    const text=(await item.innerText()).replace(/\s+/g,' ').trim();
+    assert.equal(text,(index+1)+'. '+row.card.pet_name+' ↗ C$1 demo share · '+expectedAwards[index]+' pts');
+  }
+  if(process.env.PAW_ACCOUNT_SHOTS){
+    await page.screenshot({fullPage:true,path:path.join(process.env.PAW_ACCOUNT_SHOTS,'wire-v3-history.png')});
+  }
+
+  // Keep the page alive across the identity change. The first owner commits
+  // a reveal, but its HTTP reply arrives after the next owner has signed in.
+  const held=Promise.withResolvers(),release=Promise.withResolvers();
+  state.holdReveal=()=>{held.resolve();return release.promise;};
+  const pending=page.evaluate(id=>window.pawAccount.revealNext(id,1)
+    .then(()=> 'unexpected success',error=>error.code),other);
+  try{
+    await Promise.race([held.promise,pending.then(code=>{throw Error('Reveal ended before the delay: '+code);})]);
+    await page.click('#paw-signout');
+    await login(page,secondUser.email);
+  }finally{
+    state.holdReveal=null;
+    release.resolve();
+  }
+  assert.equal(await pending,'SESSION_CHANGED');
+  const next=await snapshot();
+  assert.equal(next.userId,secondUser.id);
+  assert.equal(next.points,0);
+  for(const field of ['orders','packs','collection'])assert.deepEqual(next[field],[]);
+  const before=state.revealCalls.length;
+  await assert.rejects(page.evaluate(id=>window.pawAccount.readCard(id,1),other));
+  assert.equal(state.revealCalls.length,before);
+  assert.ok(!JSON.stringify(await snapshot()).includes(pack));
+
+  // The original owner's result remains durable and earns no second award
+  // when that case is seen again in another pack.
+  await page.click('#paw-signout');
+  await login(page);
+  const owned=await page.evaluate(id=>window.pawAccount.readCard(id,1),other);
+  assert.equal(owned.card.id,expectedCards[0]);
+  assert.equal(owned.card_earned_points,0);
+  assert.equal(owned.points_awarded_this_call,0);
+  assert.equal(owned.demo_share_cents,100);
+  assert.equal((await snapshot()).points,60);
+}
+
+module.exports={build,mockGateway,origin,email,now,uuid};
+if(require.main===module)(async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paw-wire-'));
+  const failures=[];
+  let browser;
+  try {
+    build(dir);
+    browser=await chromium.launch({executablePath:process.env.PAW_CHROMIUM||undefined});
+    for(const exercise of [exerciseV2,exerciseV3]){
+      const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
+      const gateway=mockGateway(dir,failures,false,exercise===exerciseV3);
+      await context.route('**/*',gateway.route);
+      const page=await context.newPage();
+      page.setDefaultTimeout(10000);
+      page.on('pageerror',error=>failures.push(error));
+      await page.clock.setFixedTime(new Date(now));
+      await page.goto(origin+'/?release=full-bleed#profile');
+      await exercise(page,gateway.state);
+      assert.deepEqual(failures,[]);
+      await context.close();
+    }
+    console.log('Amplify SDK passed V2 fallback, auth expiry, V3 duplicate positions, committed retry, replay, shares, provenance and delayed account switching.');
+  } catch(error) {
+    console.error(...failures,error);
+    process.exitCode=1;
+  } finally {
+    await browser?.close();
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
+})();

@@ -207,9 +207,180 @@ function start(){
   const tearTip=new T.Sprite(new T.SpriteMaterial({map:hotTexture,transparent:true,depthWrite:false,toneMapped:false,opacity:.88}));
   tearTip.visible=false;frame.add(tearTip);
   const releasePosition=new T.Vector3(), releaseScale=new T.Vector3(1,1,1),releaseRotation=new T.Quaternion(), releaseSpin=new T.Quaternion(), releaseEuler=new T.Euler();
-  const rimGlow=new T.Sprite(new T.SpriteMaterial({map:hotTexture,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending}));
-  scene.add(rimGlow);
+  // Light stays on the torn lip, on the card edge, or behind the stock.
+  // Reuse the same small sprite pool and one instanced set of metal flakes.
+  const finishes={
+    standard:{rim:0x9ad7d4,accent:0xffda93,core:0xe6ffff,power:.68,count:16},
+    gold:{rim:0xffa51f,accent:0xffde67,core:0xfff4bd,power:1,count:32},
+    foil:{rim:0x25bfff,accent:0xd278ff,core:0xc7fff8,power:1.18,count:46}
+  };
+  const bloom=panelTexture((g,w,h)=>{
+    const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+    for(const [t,a] of [[0,1],[.045,.97],[.14,.7],[.31,.32],[.56,.1],[.82,.018],[1,0]])
+      gr.addColorStop(t,'rgba(255,255,255,'+a+')');
+    g.fillStyle=gr;g.fillRect(0,0,w,h);
+  },128,128).tex;
+  const lights=[];
+  let used=0;
+  function shine(x,y,z,sx,sy,color,alpha,rotation=0){
+    if(alpha<.006||sx<.1||sy<.1)return;
+    let sprite=lights[used++];
+    if(!sprite){
+      sprite=new T.Sprite(new T.SpriteMaterial({map:bloom,transparent:true,depthWrite:false,
+        toneMapped:false,blending:T.AdditiveBlending}));
+      scene.add(sprite);lights.push(sprite);
+    }
+    sprite.visible=true;sprite.position.set(x,y,z);sprite.scale.set(sx,sy,1);
+    sprite.material.color.setHex(color);sprite.material.opacity=Math.min(1,alpha);
+    sprite.material.rotation=rotation;
+  }
+  const flakes=new T.InstancedMesh(new T.OctahedronGeometry(1),
+    new T.MeshBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}),64);
+  flakes.frustumCulled=false;scene.add(flakes);
+  const flakePose=new T.Object3D(),tint=new T.Color(),sparkOrigin=new T.Vector3();
+  function fleck(x,y,z,size,stretch,angle,spin,color,strength){
+    if(strength<.025||flakes.count>=64)return;
+    flakePose.position.set(x,y,z);
+    flakePose.rotation.set(spin,spin*.38,angle);
+    flakePose.scale.set(size*stretch,size,size*.42);
+    flakePose.updateMatrix();
+    flakes.setMatrixAt(flakes.count,flakePose.matrix);
+    flakes.setColorAt(flakes.count++,tint.setHex(color).multiplyScalar(strength));
+  }
+  // Stable trajectories across dropped frames. Each flake tumbles in depth,
+  // decelerates on its outward path and starts to fall as the light dies.
+  const hash=i=>{const v=Math.sin(i*124.23+17.47)*43758.5453;return v-Math.floor(v);};
+  function burst(x,y,size,age,finish,fromSeam=false){
+    if(age<0||age>570)return;
+    const count=fromSeam?19:finish.count;
+    for(let i=0;i<count;i++){
+      const u=hash(i),v=hash(i+79),k=hash(i+120),t=(age-65*v)/(330+145*u);
+      if(t<0||t>1)continue;
+      const a=i*2.39996,dx=Math.cos(a),dy=Math.sin(a),travel=1-Math.exp(-3*t);
+      const radius=.52/Math.max(Math.abs(dx),Math.abs(dy)/1.4);
+      const distance=size*(radius+(.08+.35*k)*travel);
+      const px=fromSeam?x+size*((u-.5)*.9-.11*travel):x+dx*distance;
+      const py=(fromSeam?y+size*(.05+.17*k)*travel:y+dy*distance)-size*.19*t*t;
+      const z=fromSeam?18+v*18:-18-v*60+42*t;
+      const strength=(1-smooth(t))*(.52+.48*Math.cos(10*t+a)**2);
+      const color=i%3===0?finish.core:i%3===1?finish.accent:finish.rim;
+      const r=size*(.0019+.0042*k);
+      fleck(px,py,z,r,1+(fromSeam?2:4)*(1-t),fromSeam?a:a-.15*t,7*t+a,color,strength);
+      if(i%4===0)shine(px,py,z,17*r,17*r,color,.46*strength);
+    }
+  }
+  // A very short polished band crosses the printed back. The underlying
+  // artwork stays identical to the inspector's back, even during the turn.
+  const reflection=panelTexture((g,w,h)=>{
+    const gr=g.createLinearGradient(0,0,w,h*.36);
+    for(const [t,a] of [[0,0],[.28,0],[.36,.22],[.42,.06],[.52,.85],[.54,.97],[.58,.3],[.78,0],[1,0]])
+      gr.addColorStop(t,'rgba(255,255,255,'+a+')');
+    g.fillStyle=gr;g.fillRect(0,0,w,h);
+  },256,256).tex;
+  reflection.wrapS=T.ClampToEdgeWrapping;
+  const lipOriginal=surface.geometry.attributes.position.array.slice();
+  const lipPoint=new T.Vector3();
+  let lastOpening=0;
+  function openLip(amount){
+    if(amount===lastOpening)return;
+    lastOpening=amount;
+    const p=surface.geometry.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=lipOriginal[3*i],y=lipOriginal[3*i+1];
+      const bow=amount*Math.max(0,1-(2*x/wrapW)**2)*Math.exp((y-bodyH/2)/24);
+      p.setXYZ(i,x,y-8*bow,lipOriginal[3*i+2]+14*bow);
+    }
+    p.needsUpdate=true;surface.geometry.computeVertexNormals();
+  }
+  function aperture(progress,opening,brightness,pulse,age){
+    if(progress<.005||brightness<.005)return;
+    const width=wrapW*frame.scale.x;
+    frame.updateWorldMatrix(true,false);
+    const edge=(u)=>{
+      const x=(u-.5)*wrapW,bow=opening*(1-(2*u-1)**2);
+      lipPoint.set(x,wrapH/2-seamH-8*bow-.6+1.2*Math.sin(91*u)+.38*Math.sin(223*u),9+14*bow);
+      return lipPoint.applyMatrix4(frame.matrixWorld);
+    };
+    // Stitch a thin, warm highlight along the irregular lip. Its moving hot
+    // point tracks exactly the same progress as the bent physical strip.
+    for(let i=0;i<24;i++){
+      const u=1-progress*(i+.5)/24,p=edge(u);
+      const size=width*progress/24;
+      shine(p.x,p.y,p.z,size*5.8,19+15*pulse,0xff810e,brightness*.67);
+      shine(p.x,p.y,p.z+1,size*5,4.8+3*pulse,0xffdd69,brightness*.9);
+    }
+    const tip=edge(1-progress);
+    shine(tip.x,tip.y,tip.z+3,width*.38,38,0xffb43f,brightness);
+    shine(tip.x,tip.y,tip.z+4,width*.21,5,0xfff8c4,brightness);
+    if(pulse>0){
+      const mid=edge(.5);
+      shine(mid.x,mid.y,32,width*1.85,width*.35,0xff8612,pulse*.47);
+      shine(mid.x,mid.y,35,width*2.3,7,0xffdf98,pulse);
+      shine(mid.x+width*.21,mid.y+5,36,width*1.16,66,0x008eff,pulse);
+      shine(mid.x+width*.21,mid.y+5,37,width*.73,5,0xd1ffff,pulse);
+      burst(mid.x,mid.y,width,age-113,finishes.gold,true);
+    }
+  }
+  // The travelling glint follows the actual rounded front perimeter, including
+  // foreshortening. Its widest halo stays small enough to leave the type clear.
+  const perimeter=rounded(181,255,7).getSpacedPoints(256);
+  function chase(t,size,finish,strength,offset=0){
+    if(t<0||t>=1)return;
+    const envelope=smooth(t/.08)*(1-smooth((t-.68)/.32))*strength;
+    for(let i=0;i<14;i++){
+      const f=(offset+t-i*.005+1)%1,point=perimeter[Math.floor(f*256)];
+      const p=sparkOrigin.set(point.x,point.y,2.65).applyMatrix4(current.base.matrixWorld);
+      const alpha=(1-i/14)**2*envelope;
+      shine(p.x,p.y,p.z,16,16,finish.rim,alpha*.94);
+      if(!i){
+        shine(p.x,p.y,p.z+1,size*.25,size*.25,finish.rim,alpha*.52);
+        shine(p.x,p.y,p.z+2,size*.24,4,finish.core,alpha);
+        shine(p.x,p.y,p.z+2,4,size*.14,finish.core,alpha);
+      }
+    }
+  }
+  function cardLight(rect,finish,age,first){
+    current.base.updateWorldMatrix(true,false);
+    const {x,y}=current.base.position,size=rect.offsetW;
+    const t=age-(first?735:0);
+    const edge=first?smooth((age-525)/105)*(1-smooth((age-735)/115)):0;
+    const show=first?smooth(t/110):smooth(t/55);
+    const flash=show*(1-smooth((t-120)/325))*finish.power;
+    if(edge>0){
+      // The upright blade and lateral bloom sit behind the card. A pinpoint
+      // on the near bevel keeps a real edge visible through the brightest beat.
+      const hot=edge*finish.power;
+      shine(x,y,-12,size*1.64,size*1.26,finish.rim,.57*hot);
+      shine(x,y,-10,size*1.86,size*.38,finish.rim,.85*hot);
+      shine(x,y,-8,size*1.97,5,finish.core,.89*hot);
+      shine(x,y,-7,size*.14,size*2.42,finish.rim,.83*hot);
+      shine(x,y,-6,5,size*2.24,finish.core,.96*hot);
+      const p=current.base.localToWorld(sparkOrigin.set(-cardW/2,0,0));
+      shine(p.x,p.y,p.z+3,31,88,finish.core,.6*hot);
+      shine(p.x,p.y,p.z+4,3,size*.68,finish.core,hot);
+      for(let i=0;i<18;i++){
+        const a=i*2.39996,k=hash(i),r=size*(.10+.32*k+.16*edge);
+        fleck(x+r*Math.cos(a),y+r*Math.sin(a)*.44,-20-k*60,1,3,a,age*.006+i,
+          i%3?finish.rim:finish.core,edge*(.5+.5*k));
+      }
+    }
+    if(t<0)return;
+    shine(x,y,-35,size*2.15,size*2.55,finish.rim,.46*flash);
+    shine(x-size*.39,y+size*.42,-27,size*.81,size*.8,finish.accent,.66*flash);
+    shine(x+size*.43,y-size*.37,-28,size*.88,size*.94,finish.rim,.78*flash);
+    if(finish!==finishes.standard){
+      shine(x,y-size*.18,-24,size*2.65,6,finish.accent,.75*flash);
+      chase((t-40)/475,size,finish,.88,.5);
+    }
+    burst(x,y,size,t,finish);
+    chase(t/510,size,finish,finish.power);
+  }
   let releaseShape=null;
+  const stripCenter=new T.Vector3();
+  tornStrip.material=seamMat.clone();tornStrip.material.vertexColors=true;
+  tornStrip.geometry.setAttribute('color',new T.Float32BufferAttribute(
+    new Float32Array(tornStrip.geometry.attributes.position.count*3).fill(1),3));
+  tornStrip.frustumCulled=false;
   const cardCore=new T.ExtrudeGeometry(rounded(cardW,cardH,7),{depth:1.6,bevelEnabled:true,bevelSegments:2,bevelSize:.72,bevelThickness:.75,curveSegments:6});
   cardCore.translate(0,0,-.8);
   const cardGeo=face(cardW,cardH,7);
@@ -217,27 +388,33 @@ function start(){
 
   const printed=map=>new T.MeshBasicMaterial({map,color:0xffffff,toneMapped:false,clippingPlanes:[plateClip]});
   const cardBackMat=printed(backArt),frontMaterials=new Map();
-  // The binder can contain a large set. Keep only this pack's five GPU
-  // textures resident, keyed by appeal ID rather than reveal position.
+  // A case can occur more than once and its server finish may differ from
+  // the catalog. Cache the actual print, never infer a future cloud position.
+  function materialFor(src){
+    if(!src)return cardBackMat;
+    if(!frontMaterials.has(src))frontMaterials.set(src,printed(printTexture(src)));
+    return frontMaterials.get(src);
+  }
   function syncPrints(){
     const ids=new Set(window.pawGetPackDraw?.()||[]);
-    for(const [id,material] of frontMaterials){
-      if(ids.has(id))continue;
-      material.map.dispose();material.dispose();frontMaterials.delete(id);
-    }
+    const known=new Set();
     for(const id of ids){
-      if(frontMaterials.has(id)||!byId.has(id))continue;
-      const {s,i}=byId.get(id);
-      frontMaterials.set(id,printed(printTexture(window.pawPrint(s,i))));
+      const entry=byId.get(id);
+      if(entry)known.add(window.pawPrint(entry.s,entry.i));
     }
+    for(const [src,material] of frontMaterials){
+      if(known.has(src))continue;
+      material.map.dispose();material.dispose();frontMaterials.delete(src);
+    }
+    for(const src of known)materialFor(src);
   }
   window.addEventListener('paw:draw',syncPrints);
   syncPrints();
   const foilMask=panelTexture((g,w,h)=>{
     g.fillStyle='black';g.fillRect(0,0,w,h);
     // Only the pressed rim and the narrow rule catch the moving light.
-    g.strokeStyle='white';g.lineWidth=4;rrect(g,2,2,w-4,h-4,16);g.stroke();
-    g.fillStyle='white';g.fillRect(10,470,480,3);
+    g.strokeStyle='white';g.lineWidth=4;rrect(g,4,4,w-8,h-8,16);g.stroke();
+    g.fillStyle='white';g.fillRect(33,579,192,2);g.fillRect(275,579,192,2);
   },500,700).tex;foilMask.colorSpace=T.NoColorSpace;
   const foilGlint=lit(null,{color:0xeedccd,roughness:.25,metalness:.79,clearcoat:.92,
     iridescence:.12,iridescenceIOR:1.38,iridescenceThicknessRange:[110,355],envMapIntensity:1.25,
@@ -247,9 +424,12 @@ function start(){
     front.position.z=1.93;foil.position.z=2.02;foil.visible=false;back.position.z=-1.93;back.rotation.y=Math.PI;
     base.add(middle,front,foil,back);cards.add(base);return {base,front,foil};
   }
-  const stack=[makeCard(),makeCard(),makeCard()];
+  const stack=Array.from({length:4},makeCard);
   const next=makeCard(),current=makeCard();
-
+  const polish=new T.Mesh(cardGeo,new T.MeshBasicMaterial({map:reflection,color:0xb0e6ff,
+    blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
+  polish.position.z=-2.1;polish.rotation.y=Math.PI;polish.visible=false;current.base.add(polish);
+  let revealAt=-9999,arrivalNode=null;
   let w=0,h=0,raf=0,visible=true,stopped=false,pointerX=0,pointerY=0,targetX=0,targetY=0;
   let secure=false,lastTime=-1,phase='idle',phaseAt=-9999,oldIndex=-1,firstSeen=-9999,detachedAt=-9999,lastPull=0,turn=0;
   let seamX=0,seamY=0,peelProgress=0,releaseProgress=0;
@@ -340,15 +520,26 @@ function start(){
     const origin=stage.getBoundingClientRect(),b=el.getBoundingClientRect();
     return {x:b.left-origin.left+b.width/2-w/2,y:h/2-(b.top-origin.top+b.height/2),width:b.width,height:b.height,offsetW:el.offsetWidth,offsetH:el.offsetHeight,top:b.top-origin.top};
   }
-  function bend(mesh,turnAmount,up,dx=0,dy=0) {
-    const p=mesh.geometry.attributes.position, O=mesh.userData.origin;
+  // Fold the released ribbon around its own centre of mass. Its outside
+  // end must never stretch back into a full-width flat strip during flight.
+  function crumple(f){
+    const g=tornStrip.geometry,p=g.attributes.position,c=g.attributes.color;
+    const fold=smooth(f/.53),curl=.4+fold;
     for(let i=0;i<p.count;i++){
-      const x=O[i*3],n=(x/wrapW)+.5;
-      const peel=Math.pow(dx<0?1-n:n,1.5);
-      p.setXYZ(i,x+dx*(.18+.82*peel),O[i*3+1]+dy*(.10+.90*peel),((Math.sin(n*Math.PI)*8+Math.cos(n*8)*2)*turnAmount)+(Math.abs(dx)*.16*peel));
+      const u=g.attributes.uv.getX(i),v=g.attributes.uv.getY(i)-.5;
+      const angle=u*10.8+f*2.4,crease=Math.sin(u*44+v*2);
+      const radius=14-6*u+v*4+crease*1.7;
+      const x=(u-.5)*26+Math.cos(angle)*radius;
+      const y=Math.sin(angle)*radius+v*16*Math.cos(angle*.6);
+      const z=Math.sin(angle*.6)*15+v*17*Math.sin(angle*.6)+crease*3;
+      p.setXYZ(i,lerp(releaseShape[i*3]-stripCenter.x,x,fold),
+        lerp(releaseShape[i*3+1]-stripCenter.y,y,fold),
+        lerp(releaseShape[i*3+2]-stripCenter.z,z,fold));
+      const glint=.38+1.05*Math.pow(Math.abs(Math.cos(angle*curl+crease*.8+f*8)),5);
+      const value=lerp(1,glint,smooth(f/.25));
+      c.setXYZ(i,value,value*.98,value*.91);
     }
-    p.needsUpdate=true;mesh.geometry.computeVertexNormals();
-    mesh.rotation.y=turnAmount*.36;mesh.rotation.x=up*.14;
+    c.needsUpdate=p.needsUpdate=true;
   }
   function peelFoil(mesh,progress,dx,dy) {
     const p=mesh.geometry.attributes.position,O=mesh.userData.origin;
@@ -394,6 +585,11 @@ function start(){
       pointerX=lerp(pointerX,targetX,settle);pointerY=lerp(pointerY,targetY,settle);
       pocket.position.x=pointerX*200-55;pocket.position.y=-pointerY*130+110;
       const active=deck.querySelector('.active-card'), index=active&&!deck.hidden?Number(active.dataset.card):-1;
+      if(active&&active!==arrivalNode){
+        current.front.material=materialFor(active.querySelector('.face img')?.src);
+        next.front.material=materialFor(deck.querySelector('.peek-card .printed img')?.src);
+        if(pending)return;
+      }
       const opening=wrapper.classList.contains('opening');
       const peeling=wrapper.classList.contains('peeling');
       const dragging=deck.classList.contains('dragging');
@@ -425,6 +621,11 @@ function start(){
           openOrigin.set(pr.x,pr.y);rememberedSize.set(pr.offsetW/wrapW,pr.offsetH/wrapH);
         }
       }
+      if(active!==arrivalNode){
+        // Restored cards are already owned. Only a new reveal gets a burst.
+        revealAt=index>0&&oldIndex===index-1?now:-9999;
+        arrivalNode=active;
+      }
       if(index!==oldIndex){
         firstSeen=index===0&&oldIndex===-1&&detachedAt>=0?Math.max(now,detachedAt+225):-9999;
         turn=lastPull=0;oldIndex=index;
@@ -435,14 +636,20 @@ function start(){
       // Wait for the DOM card even on a throttled frame. The open sleeve
       // stays put until there is a loaded card to slide out of it.
       const emerging=index===0&&age<950;
-      const slide=emerging?smooth(age/455):0;
-      const rotate=emerging?smooth((age-470)/420):1;
-      const settleCard=emerging?smooth((age-415)/535):1;
+      const slide=emerging?smooth(age/375):0;
+      // Ease separately into and out of the edge hold, rather than sweeping
+      // through the one frame where the printed stock is almost edge-on.
+      const rotate=emerging ? .5*smooth((age-490)/145)+.5*smooth((age-735)/195):1;
+      const settleCard=emerging?smooth((age-390)/560):1;
+      const firstEffect=index===0&&age<1280;
+      const effectAge=firstEffect?age:now-revealAt;
+      const effect=(firstEffect||effectAge<560)&&!dragging&&!commit;
+      used=0;flakes.count=0;polish.visible=false;
       const widthAtOpen=rememberedSize.x*wrapW,heightAtOpen=rememberedSize.y*wrapH;
       const insideWidth=Math.min(widthAtOpen*.91,heightAtOpen*.87*5/7);
       const rise=Math.max(0,Math.min(45,h*.5-openOrigin.y-insideWidth*.7-64));
-      frame.visible=full||(emerging&&age<465);
-      film.visible=rimGlow.visible=false;cards.visible=index>=0&&(!emerging||age>=0);
+      frame.visible=full||(emerging&&age<380);
+      film.visible=false;cards.visible=index>=0&&(!emerging||age>=0);
       tearTrace.visible=tearTip.visible=false;
       if(frame.visible){
         frame.scale.set(rememberedSize.x,rememberedSize.y,1);
@@ -461,11 +668,18 @@ function start(){
         }
         seam.position.set(0,wrapH/2-seamH/2,7);
         seam.visible=shut||elapsed<140;
-        if(shut)peelFoil(sealedStrip,peelProgress,seamX,seamY);
+        const mouth=shut?0:smooth((elapsed-72)/155)*(1-smooth((slide-.44)/.55));
+        openLip(mouth);
+        if(shut){
+          peelFoil(sealedStrip,peelProgress,seamX,seamY);
+          aperture(peelProgress,0,smooth(peelProgress/.14)*.86,0,-1);
+        }
         else if(elapsed<650){
           // Finish the remaining tear before launching the same curled strip.
           const finish=ease(elapsed/140);
           peelFoil(sealedStrip,lerp(releaseProgress,1,finish),lerp(seamX,-wrapW*.88,finish),lerp(seamY,18,finish));
+          const pulse=smooth((elapsed-65)/85)*(1-smooth((elapsed-160)/185));
+          aperture(lerp(releaseProgress,1,finish),mouth,(1-smooth((elapsed-440)/190)),pulse,elapsed);
           if(elapsed>=140&&!releaseShape){
             sealedStrip.updateWorldMatrix(true,false);
             sealedStrip.matrixWorld.decompose(releasePosition,releaseRotation,releaseScale);
@@ -473,6 +687,12 @@ function start(){
             // the later position of the already falling wrapper.
             releasePosition.y+=openOrigin.y-frame.position.y;
             releaseShape=sealedStrip.geometry.attributes.position.array.slice();
+            stripCenter.set(0,0,0);
+            for(let j=0;j<releaseShape.length;j+=3){
+              stripCenter.x+=releaseShape[j];stripCenter.y+=releaseShape[j+1];stripCenter.z+=releaseShape[j+2];
+            }
+            stripCenter.multiplyScalar(3/releaseShape.length);
+            releasePosition.add(stripCenter.clone().multiply(releaseScale).applyQuaternion(releaseRotation));
           }
           if(elapsed>=140){
             tearTrace.visible=false;
@@ -483,17 +703,14 @@ function start(){
         }
       }
       if(shut)releaseShape=null;
-      if(releaseShape&&elapsed>=140&&elapsed<650){
-        const f=(elapsed-140)/510;
+      if(releaseShape&&elapsed>=140&&elapsed<600){
+        const f=(elapsed-140)/460;
         film.visible=true;
-        film.position.set(releasePosition.x-(w*.6+100)*f,releasePosition.y+110*f-260*f*f,releasePosition.z+50*f);
+        film.position.set(releasePosition.x-(w*.53+90)*f,releasePosition.y+138*f-240*f*f,releasePosition.z+45*f);
         film.scale.copy(releaseScale);
-        releaseEuler.set(f*3.2,f*1.7,-f*2.1);
+        releaseEuler.set(f*5.8,f*3.4,f*4.7);
         releaseSpin.setFromEuler(releaseEuler);film.quaternion.copy(releaseRotation).multiply(releaseSpin);
-        bend(tornStrip,Math.sin(f*Math.PI)*.9,1);
-        const pos=tornStrip.geometry.attributes.position,blend=smooth(f/.76);
-        for(let j=0;j<pos.array.length;j++)pos.array[j]=lerp(releaseShape[j],pos.array[j],blend);
-        pos.needsUpdate=true;tornStrip.geometry.computeVertexNormals();
+        crumple(f);
       }
       let turning=false;
       if(index>=0){
@@ -501,7 +718,10 @@ function start(){
         const drop=parseFloat(deck.style.getPropertyValue('--pull'))||0;
         lastPull=lerp(lastPull,drop,commit?perFrame(.58):dragging?perFrame(.79):settle);
         if(!dragging&&!commit&&lastPull<.25)lastPull=0;
-        plateClip.constant=(dragging||commit||lastPull>1)?-rect.y+rect.height*.5+1:99999;
+        // The final pull leads to the spread. Recede towards it with the whole
+        // outline intact. There is no underlying card or pocket to clip against.
+        const finalPull=index===4&&lastPull>0;
+        plateClip.constant=!finalPull&&(dragging||commit||lastPull>1)?-rect.y+rect.height*.5+1:99999;
         const sx=rect.offsetW/cardW,sy=rect.offsetH/cardH;
         const flipped=active.classList.contains('flipped');
         const target=flipped?Math.PI:0;
@@ -509,43 +729,62 @@ function start(){
         if(!turning)turn=target;
         // Retract the deck during manual flips by the swept half-width. During
         // peeks both faces share one normal, so the sliding planes cannot cross.
-        const tiltX=-pointerY*.062,tiltY=pointerX*.096;
-        const clearance=Math.abs(Math.sin(turn))*rect.offsetW*.52;
+        const finish=finishes[deck.dataset.finish]||finishes.standard;
+        // Stabilize the card relative to the camera through the edge hold.
+        const follow=emerging?smooth((age-780)/170):1;
+        const tiltX=-pointerY*.062*follow,tiltY=pointerX*.096*follow;
+        const kick=!firstEffect&&effect ? .045*Math.sin(Math.PI*clamp(effectAge/380,0,1)) : 0;
+        const clearance=(Math.abs(Math.sin(turn))+kick)*rect.offsetW*.52;
         const depth=-12-clearance;
+        const peeking=(lastPull>1||dragging||commit)&&index<4;
         for(let i=0;i<stack.length;i++){
           const s=stack[i].base;
-          s.visible=i<frontMaterials.size-index-1&&!emerging;
+          // Depth counts physical positions, even for duplicates or hidden draws.
+          s.visible=i<4-index-(peeking?1:0)&&!emerging;
           stack[i].front.material=cardBackMat;
           s.scale.set(sx,sy,1);s.position.set(rect.x+3.2*(i+1),rect.y-2*(i+1),depth-8-6*i);
           s.rotation.set(tiltX,tiltY,-.012*(i+1));
         }
-        next.base.visible=!emerging&&(lastPull>1||dragging||commit)&&!!deck.dataset.nextCase;
-        next.front.material=frontMaterials.get(deck.dataset.nextCase)||cardBackMat;
+        next.base.visible=!emerging&&peeking;
         next.foil.visible=byId.get(deck.dataset.nextCase)?.s.tone==='rose';
         next.base.scale.set(sx,sy,1);next.base.position.set(rect.x,rect.y,depth);
         next.base.rotation.set(tiltX,tiltY,0);
-        current.front.material=frontMaterials.get(active.dataset.case)||cardBackMat;current.foil.visible=byId.get(active.dataset.case)?.s.tone==='rose';
+        current.foil.visible=finish!==finishes.standard;
         // The back stays between the two skins, aligned with the pocket until
         // the entire mouth has cleared its bottom. Only then can the card turn.
-        const lift=emerging?smooth(age/390):1;
+        const lift=emerging?smooth(age/355):1;
         const insideY=openOrigin.y-seamH*rememberedSize.y*.5;
         const cy=lerp(insideY+rise*lift,rect.y,settleCard);
-        const angle=Math.PI*(1-rotate)+turn;
+        // Compensate off-axis perspective so the bevel, not the full face,
+        // catches the narrow vertical flash even on a shifted desktop stage.
+        const edgeHold=emerging?smooth((age-515)/115)*(1-smooth((age-735)/110)):0;
+        const angle=Math.PI*(1-rotate)+turn+edgeHold*(.035-Math.atan2(rect.x,cameraZ));
         current.base.position.set(lerp(openOrigin.x,rect.x,settleCard),cy,0);
         current.base.scale.set(lerp(insideWidth/cardW,sx,settleCard),lerp(insideWidth*1.4/cardH,sy,settleCard),1);
-        current.base.rotation.set(tiltX*settleCard,tiltY*settleCard,0);
-        current.base.translateY(-lastPull);
+        const rock=emerging?smooth((age-374)/86)*(1-smooth((age-477)/135)):0;
+        current.base.rotation.set(tiltX*settleCard+rock*.065,tiltY*settleCard+rock*.16+kick,rock*.036);
+        if(finalPull){
+          const amount=clamp(lastPull/(rect.offsetH||1),0,.22);
+          current.base.scale.multiplyScalar(1-amount);
+          current.base.position.y-=amount*rect.offsetH*.41;
+          current.base.rotation.x-=amount*.38;
+          current.base.rotation.z-=amount*.10;
+        }else current.base.translateY(-lastPull);
         current.base.rotateY(angle);
-        const glint=Math.sin(rotate*Math.PI);
-        if(emerging&&glint>.05){
-          // A small glint follows the turning edge. Leave the printed face clear.
-          const edge=current.base.localToWorld(new T.Vector3(-cardW/2,cardH*.26,0));
-          rimGlow.visible=true;rimGlow.position.copy(edge);rimGlow.position.z+=3;
-          rimGlow.scale.setScalar(rect.offsetW*.42);rimGlow.material.opacity=glint*.84;
+        if(effect)cardLight(rect,finish,effectAge,firstEffect);
+        polish.visible=emerging&&age>120&&age<640;
+        if(polish.visible){
+          reflection.offset.x=lerp(.78,-.78,smooth((age-125)/510));
+          polish.material.opacity=.34*finish.power;
+          polish.material.color.setHex(finish.core);
         }
-        pocket.color.setHex(glint>.05?0xffd483:0xfff4d2);
-        pocket.intensity=32000+glint*125000;
-        foilGlint.opacity=.26+.12*Math.abs(pointerX);
+        const glint=effect?smooth((effectAge-(firstEffect?540:0))/80)*
+          (1-smooth((effectAge-(firstEffect?750:100))/260)):0;
+        pocket.color.setHex(finish.core);
+        pocket.intensity=32000+glint*145000;
+        foilGlint.color.setHex(finish.accent);
+        foilGlint.iridescence=finish===finishes.foil ? .88 : .09;
+        foilGlint.opacity=.26+.12*Math.abs(pointerX)+glint*.33;
       }else{
         pocket.color.setHex(0xfff4d2);pocket.intensity=32000+85000*peelProgress;
       }
@@ -554,6 +793,12 @@ function start(){
       const span=cards.visible?cardW*object.scale.x:widthAtOpen;
       shadow.scale.set(span/190,span/290,1);
       shadow.position.set(object.position.x,object.position.y-span*.72,-53);
+      for(let i=used;i<lights.length;i++)lights[i].visible=false;
+      flakes.visible=flakes.count>0;
+      if(flakes.visible){
+        flakes.instanceMatrix.needsUpdate=true;
+        flakes.instanceColor.needsUpdate=true;
+      }
       renderer.render(scene,camera);
       projectSeam();
       canvas.dataset.state=state;canvas.dataset.story=index<0?'':String(index);canvas.dataset.peel=state==='sealed'?peelProgress.toFixed(3):'0';
@@ -562,7 +807,7 @@ function start(){
       const settleTail=Math.abs(targetX-pointerX)+Math.abs(targetY-pointerY)>.008;
       const settlingPull=index>=0&&Math.abs((parseFloat(deck.style.getPropertyValue('--pull'))||0)-lastPull)>.06;
       const settlingSeam=state==='sealed'&&!peeling&&peelProgress>.001;
-      if(now-phaseAt<570||elapsed<650||emerging||settleTail||turning||settlingPull||settlingSeam)dirty();
+      if(now-phaseAt<570||elapsed<650||emerging||effect||settleTail||turning||settlingPull||settlingSeam)dirty();
     }catch(error){console.warn('Using the static pack renderer',error);disable();}
   }
   dirty();

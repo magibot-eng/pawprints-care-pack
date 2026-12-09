@@ -28,10 +28,10 @@
   </svg>
   <div id="shop-pack-visual" aria-hidden="true"></div>
 </section>
-<section class="screen-heading"><p class="eyebrow">Field notes · Series 01</p><h1 tabindex="-1">The Care Pack</h1><p>Each pack contains five different cards drawn at random from <span id="edition-count"></span> BC SPCA medical appeals.</p></section>
+<section class="screen-heading"><p class="eyebrow">Field notes · Series 01</p><h1 tabindex="-1">The Care Pack</h1><p>Open five cards drawn at random from <span id="edition-count"></span> real BC SPCA stories.</p></section>
 <section class="pack-shop" aria-label="Demo packs">
 <form class="shop-buy" id="purchase-packs">
-<div class="shop-price"><strong>C$5 per pack</strong><span>Demo only · No charge</span></div>
+<div class="shop-price"><div class="price-line"><strong>C$5 per pack</strong><details id="money-info"><summary aria-label="Where does the money go?">i</summary><div class="money-tip"><strong>Where the money goes</strong><p>Each C$5 pack splits into five C$1 shares, one per card. Two cards for the same recipient mean C$2 for them.</p><p>Demo checkout does not charge you or send money.</p></div></details></div><span>Demo only · No charge</span></div>
 <div class="quantity-control"><label class="quantity-title" for="pack-quantity">Packs</label>
 <div class="quantity-stepper"><button type="button" id="quantity-less" aria-label="One fewer pack">−</button><input id="pack-quantity" type="number" min="1" max="12" step="1" value="1" inputmode="numeric" aria-label="Number of packs"><button type="button" id="quantity-more" aria-label="One more pack">+</button></div></div>
 <div class="purchase-price"><small>Demo total</small><strong id="purchase-total" aria-live="polite">C$5.00</strong></div>
@@ -78,7 +78,7 @@
   <div id="rail-items"></div>
 </aside></div>
 <section id="recap" hidden><p class="eyebrow" id="recap-label">THE CARE PACK · 01</p><h2 id="recap-title">Meet the pack</h2><div id="grid" class="grid"></div><div id="campaign-profile"></div>
-<details id="split"><summary>See a C$5 split example</summary><div class="split-inner"><p>C$5 split five ways would be C$1 per card.</p><ul id="amounts"></ul><button id="hide-split">Hide example</button></div></details><p><a class="primary" href="https://bcspca.donorsupport.co/-/XSQEKDUZ" target="_blank" rel="noopener noreferrer">Support BC SPCA</a> <button id="reset">Open another pack</button></p></section>
+<details id="split"><summary>Where this pack would give</summary><div class="split-inner"><p>C$5 split into five C$1 shares. No money was sent in this demo.</p><ul id="amounts"></ul><button id="hide-split">Hide example</button></div></details><p><a class="primary" href="https://bcspca.donorsupport.co/-/XSQEKDUZ" target="_blank" rel="noopener noreferrer">Support BC SPCA</a> <button id="reset">Open another pack</button></p></section>
 </main><section id="profile-view" class="game-screen" hidden><section class="screen-heading"><p class="eyebrow">YOUR FIELD NOTES</p><h1>Profile</h1></section><section id="campaign" aria-label="Limited campaign and profile"></section><section id="paw-account" aria-label="Online account"></section></section>
 <dialog id="inspect" aria-labelledby="pet-name"><button id="close" aria-label="Close story">×</button><div id="detail"></div><button id="back">Back to cards</button></dialog>
 <footer hidden></footer><script type="application/json" id="story-data">__DATA__</script><script>__APP__</script></body></html>

@@ -37,3 +37,18 @@
   .pack-shop #purchase-packs{grid-template-columns:minmax(0,1fr) auto auto minmax(153px,.9fr);gap:20px}
   #purchase-packs .primary{grid-column:auto}
 }
+
+/* Controls remain readable over the opening room's low light. */
+#shop-view .shop-price span,#shop-view .purchase-price small,#shop-view #shop-closed p,
+#shop-view .tray-help,#shop-view #pack-scope{color:var(--table-muted)}
+#shop-view .quantity-stepper{
+  border-color:#c7a469a6;background:#06181385;
+  box-shadow:inset 0 2px 5px #0004;color:var(--table-gold);
+}
+#shop-view .quantity-stepper input{color:var(--table-text)}
+#shop-view .quantity-stepper button:hover:not(:disabled){background:#ffdc891a}
+#shop-view .purchase-price strong{color:var(--table-text)}
+#shop-view #shop-feedback{color:#ffda98;font-size:14px}
+#shop-view .tray-pack{color:var(--table-text)}
+#shop-view .tray-pack.selected .mini-wrapper{outline-color:var(--table-gold)}
+#shop-view #pack-tray-count{color:#142c22;background:var(--table-gold)}

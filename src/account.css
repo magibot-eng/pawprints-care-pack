@@ -1,20 +1,35 @@
-#paw-account{max-width:1160px;margin:0 auto;padding:22px clamp(18px,5vw,60px) 34px}
-.paw-account-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #a5b6a1;padding-top:18px}
-.paw-account-header h2{font-size:clamp(30px,5vw,46px)}
-.paw-account-label p{margin:0 0 7px}.paw-account-state{padding:5px 10px;border-radius:20px;background:#d5e2c8;color:#294a37;font-size:10px;font-weight:820;letter-spacing:.1em}
-.paw-account-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:10px}
-.paw-account-panel{padding:clamp(14px,3vw,23px);background:#f9f8ef;border:1px solid #acb8a1;border-radius:12px;min-width:0}
-.paw-account-panel h3{font-size:clamp(24px,3vw,32px);margin:0 0 10px}
-.paw-account-panel p{margin:0 0 11px}.paw-account-panel .eyebrow{margin-bottom:7px}
-.paw-account-form,.paw-account-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.paw-account-actions{margin:14px 0}
-.paw-account-form label{font-size:13px;font-weight:700;width:100%}.paw-account-form input{font:inherit;max-width:100%;width:min(260px,100%);color:inherit;background:#fffdf4;border:1px solid #83987f;border-radius:6px;padding:9px 11px}
-.paw-account-form button,.paw-account-actions button,#paw-consent button{font-size:13px;padding:7px 14px}
-.paw-account-feedback{font-size:13px;color:#365d42;margin:10px 0 0}.paw-account-feedback:empty{display:none}.paw-account-feedback[data-tone=error]{color:#7b2e1b}
-#paw-consent{font-size:14px;margin-top:16px;border-top:1px solid #ccd4c1;padding-top:13px}.paw-account-checkbox{display:flex;align-items:flex-start;gap:8px}.paw-account-checkbox input{width:17px;height:17px;accent-color:#315448;flex:none}
-#paw-consent small{display:block;margin:6px 0 10px 25px;color:#50685b}
-.paw-account-cards,.paw-account-standings,.paw-account-reveal ul{margin:5px 0 0;padding:0;list-style:none}.paw-account-cards li,.paw-account-standings li,.paw-account-reveal li{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid #d1dacb;overflow-wrap:anywhere}
-.paw-account-cards a,.paw-account-reveal a{color:#24513d;font-weight:750}.paw-account-finish{font-size:10px;letter-spacing:.07em;text-transform:uppercase;font-weight:800;color:#785323;background:#f2e2bc;padding:2px 6px;border-radius:4px;min-width:68px;text-align:center}
-.paw-account-standings strong{margin-left:auto;white-space:nowrap}.paw-rank{color:#5c725f;font-weight:700;width:23px}
-.paw-account-reveal{border:1px solid #d3bd98;background:#f8efdd;margin:10px 0;padding:13px;border-radius:8px}.paw-account-reveal li{margin:8px 0}
-#paw-account button:disabled{opacity:.55;cursor:default}
-@media(max-width:700px){.paw-account-columns{grid-template-columns:1fr}}
+#paw-account{max-width:1160px;margin:24px auto 0;padding:24px var(--paw-gutter,20px) 36px;border-top:1px solid var(--paw-rule,#cbbfa5);color:var(--ink,#18392f)}
+.paw-account-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.paw-account-header .eyebrow{margin:0 0 6px;color:#805522;text-transform:uppercase}
+.paw-account-header h2{font:500 clamp(30px,4vw,44px)/1.08 var(--paw-display,Georgia);letter-spacing:-.04em}
+#paw-account h3{font:500 26px/1.12 var(--paw-display,Georgia);letter-spacing:-.025em;margin:0 0 16px}
+.paw-account-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px;margin-top:24px}
+.paw-account-columns section,#paw-consent{padding-top:18px;border-top:1px solid var(--paw-rule,#cbbfa5);min-width:0}
+#paw-account form{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0}
+#paw-account label{width:100%;font-size:15px;font-weight:650}
+#paw-account input:not([type=checkbox]){box-sizing:border-box;width:min(100%,290px);min-height:46px;padding:9px 12px;font:inherit;color:inherit;background:var(--paper,#faf5e8);border:1px solid #938970;border-radius:var(--paw-corner,8px)}
+#paw-account button{min-height:44px;padding:10px 16px;color:inherit;background:transparent;border:1px solid #998968;border-radius:var(--paw-corner,8px);font:var(--paw-control,600 15px system-ui);cursor:pointer}
+#paw-account button.primary{background:var(--pressed,#e9c280);border-color:#9b722e;box-shadow:inset 0 1px #fff1bc,0 2px #795926}
+#paw-account button:hover:not(:disabled){background:#f0dfbc}
+#paw-account button:disabled{opacity:.6;cursor:wait}
+#paw-account .account-check{display:flex;align-items:flex-start;gap:10px;font-weight:500}
+.account-check input{flex:none;width:18px;height:18px;margin:3px 0;accent-color:var(--forest,#102f27)}
+#paw-account small{color:var(--soft,#526257);overflow-wrap:anywhere}
+#paw-consent small{width:100%}
+.paw-account-feedback{font-size:15px;margin:12px 0}
+.paw-account-feedback:empty{display:none}
+.paw-account-feedback[data-tone=error]{color:#87371f}
+#paw-account details{padding:9px 0;border-bottom:1px solid var(--paw-rule,#cbbfa5);background:none;border-radius:0}
+#paw-account summary{cursor:pointer;padding:7px 0;font-weight:650}
+.account-list{list-style:none;margin:10px 0 0;padding:0}
+.account-list li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;overflow-wrap:anywhere;padding:10px 0;border-bottom:1px solid var(--paw-rule,#cbbfa5)}
+.account-list a{color:inherit;text-underline-offset:4px}
+.account-list small{text-transform:capitalize}
+@media(max-width:720px){.paw-account-columns{grid-template-columns:minmax(0,1fr);gap:20px}#paw-account input:not([type=checkbox]){width:100%}}
+#paw-account details{border:0;border-bottom:1px solid var(--paw-rule,#cbbfa5)}
+#paw-account details[open]{padding-bottom:18px}
+#paw-account details .account-list li:last-child{border-bottom:0}
+#paw-account .account-replay:not(:empty){margin-top:12px;padding:16px;background:var(--paper,#faf5e8);border-radius:var(--paw-corner,8px)}
+#paw-account .account-replay h4{margin:0}
+#paw-account .account-replay .account-list{margin:4px 0 0}
+#paw-account+#campaign{margin-top:8px}

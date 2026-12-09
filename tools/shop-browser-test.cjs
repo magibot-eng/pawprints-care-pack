@@ -117,7 +117,6 @@ function allocations(state, catalog) {
   return state.inventory.map(({id, caseIds}) => {
     assert.ok(Array.isArray(caseIds), 'Missing caseIds for ' + id);
     assert.equal(caseIds.length, 5);
-    assert.equal(new Set(caseIds.map(String)).size, 5, 'Repeated case in ' + id);
     for (const value of caseIds) assert.ok(catalog.has(String(value)), 'Unknown case ' + value);
     return {id, caseIds};
   });
@@ -152,6 +151,7 @@ async function packPool(p) {
   await buy(p, 6);
   const issued = allocations(await savedPacks(p), catalog);
   assert.equal(issued.length, 6);
+  assert.ok(issued.some(({caseIds})=>new Set(caseIds).size<5), 'Familiar cases can occur in multiple slots');
   const draws = issued.map(({caseIds}) => JSON.stringify([...caseIds].sort()));
   assert.ok(new Set(draws).size > 1, 'The seeded order must draw independently for each pack');
   for (const number of [6, 1, 4]) {
@@ -187,6 +187,7 @@ async function packPool(p) {
       await p.click('#action');
       await assertReveal(p,pack,i);
     }
+    await p.getByRole('button',{name:'Show all 5'}).click();
     await p.waitForSelector('#recap');
     assert.deepEqual(await p.locator('#grid [data-case]').evaluateAll(nodes=>nodes.map(el=>el.dataset.case)),pack.caseIds);
     pack.caseIds.forEach(id=>seen.add(String(id)));
@@ -267,11 +268,12 @@ async function purchaseDuringReveal(p) {
   assert.deepEqual(await progress(), before);
   await p.goBack();
   await buy(p, 2);
-  await fits(p, '.active-card[data-card="1"]');
-  assert.deepEqual(await progress(), before);
-  assert.equal((await summary(p)).sealed, 7);
-  assert.equal(await p.locator(rail).count(), 7);
+  await staged(p, 7, 7);
+  assert.equal(await progress(),null);
   await p.reload();
+  await staged(p,7,7);
+  await p.goto(entry+'#shop');
+  await p.getByRole('button',{name:'Resume pack 2'}).click();
   await p.waitForSelector('.active-card[data-card="1"]');
   assert.deepEqual(await progress(), before);
   await p.click('#action');
@@ -351,10 +353,11 @@ async function orderAndResume(p) {
   await p.waitForSelector('.active-card');
   assert.deepEqual(await summary(p), {points:0, cardCount:1, sealed:1});
   await p.click('#action');
-  await p.waitForFunction(() => window.pawCampaign.getSummary().cardCount === 2);
-  assert.deepEqual(await summary(p), {points:0, cardCount:2, sealed:1});
+  await p.waitForSelector('.active-card[data-card="1"]');
+  const draw=(await savedPacks(p)).active.caseIds;
+  assert.deepEqual(await summary(p), {points:0, cardCount:new Set(draw.slice(0,2)).size, sealed:1});
   await finishPack(p);
-  assert.deepEqual(await summary(p), {points:0, cardCount:5, sealed:1});
+  assert.deepEqual(await summary(p), {points:0, cardCount:new Set(draw).size, sealed:1});
 }
 
 async function finishPack(p) {
@@ -362,6 +365,7 @@ async function finishPack(p) {
     await p.click('#action');
     await p.waitForSelector('.active-card[data-card="'+i+'"]');
   }
+  await p.getByRole('button',{name:'Show all 5'}).click();
   await p.waitForSelector('#recap');
 }
 
