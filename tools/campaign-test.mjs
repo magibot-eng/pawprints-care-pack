@@ -6,9 +6,9 @@ const rows=[{id:'1613',name:'Figaro',species:'Cat',story:'Test story.',url:'http
 const values=new Map();
 const clock={now:Date.parse('2026-12-08T16:00:00Z')};
 class TestDate extends Date { static now(){return clock.now;} }
-function boot() {
-  const win={__PAW_TEST__:true};
-  const ctx={window:win,Date:TestDate,stories:rows,page:-1,location:{protocol:'file:',hostname:'',href:'file:///private-review.html'},navigator:{},document:{querySelector(){return null;},createElement(){return {textContent:''};},head:{append(){}}},localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},setInterval(){},setTimeout(){},clearTimeout(){},console};
+function boot(config) {
+  const win={__PAW_TEST__:true,pawCampaignConfig:config};
+  const ctx={window:win,URL,Date:TestDate,stories:rows,page:-1,location:{protocol:'file:',hostname:'',href:'file:///private-review.html'},navigator:{},document:{querySelector(){return null;},createElement(){return {textContent:''};},head:{append(){}}},localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},setInterval(){},setTimeout(){},clearTimeout(){},console};
   vm.runInNewContext(source,ctx,{filename:'campaign.js'});
   return win.pawCampaign;
 }
@@ -45,3 +45,11 @@ const bad=app.test.snapshot({...rows[0],url:'javascript:alert(1)',photo:'https:/
 assert.equal(bad.url,'https://medical.spca.bc.ca/');
 assert.equal(bad.photo,'');
 console.log('Campaign tests passed: Pacific boundaries, duration, duplicate scoring, persistence, expiry, archive, season reset, URL validation.');
+
+const partner=boot({id:'example-2027',title:'Winter Stories',charityName:'Example Rescue',sourceOrigin:'https://example.org',
+  startsAt:'2027-02-10T12:00:00Z',endsAt:'2027-02-20T12:00:00Z',timeZone:'UTC'});
+assert.equal(partner.test.CAMPAIGN.id,'example-2027');
+assert.match(partner.test.CAMPAIGN.display,/Feb/);
+assert.equal(partner.test.snapshot({...rows[0],url:'https://example.org/stories/a'},'now').url,'https://example.org/stories/a');
+assert.equal(partner.test.snapshot({...rows[0],url:'https://medical.spca.bc.ca/animal/1613/'},'now').url,'https://example.org/');
+assert.equal(partner.getSummary().points,0,'Each configured edition has its own points');

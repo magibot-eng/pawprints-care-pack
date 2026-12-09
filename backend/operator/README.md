@@ -32,8 +32,10 @@ The fixtures do not call Bedrock or access charity sites. Existing service auth 
 
 ## Preview handoff (no cloud execution)
 
-Use the offline [Bedrock → Amplify runbook](../../docs/bedrock-integration.md). The current V3 RPC hard-codes **nine** candidate stories, so a reviewed five-, eight-, ten- or twelve-card archive remains local; it is not replayable through the deployed pack flow. The preflight emits a cloud command only for a verified nine-card archive; generating that command never calls AWS.
+Use the offline [Bedrock → Amplify runbook](../../docs/bedrock-integration.md). The older V3 RPC hard-codes **nine** candidate stories, so a reviewed five-, eight-, ten- or twelve-card archive remains local; it is not replayable through the deployed pack flow. The preflight emits a cloud command only for a verified nine-card archive; generating that command never calls AWS.
 
 ```sh
 PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node backend/operator/test-amplify-preflight.mjs
 ```
+
+For the reusable V4 starter, convert the approved archive with [the charity deploy guide](../../docs/charity-deploy.md), then use the deployment-pinned preflight with `--v4`. The nine-case-only restriction applies to the older V3 preview, not to V4.

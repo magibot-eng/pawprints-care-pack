@@ -1,11 +1,29 @@
 import {mkdirSync,readFileSync,writeFileSync,rmSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {validateCampaign} from './campaign-validate.mjs';
 const privatePhotos=process.argv.includes('--private-photos'), hackathonPhotos=process.argv.includes('--hackathon-photos');
 if(privatePhotos&&hackathonPhotos)throw new Error('Choose one photo build.');
 const photoMode=privatePhotos||hackathonPhotos, out=resolve(privatePhotos?'private-review':'dist');
 // A published series keeps its case IDs and print order when the daily feed refreshes.
 const edition='data/care-pack-edition.json';
 const data=JSON.parse(readFileSync(existsSync(edition)?edition:'data/appeals.json','utf8'));
+const baseCampaign={
+  id:'care-pack-2026-12',title:'The Care Pack',charityName:'BC SPCA',
+  sourceOrigin:'https://medical.spca.bc.ca',donationUrl:'https://bcspca.donorsupport.co/-/XSQEKDUZ',
+  startsAt:'2026-12-08T00:00:00-08:00',endsAt:'2026-12-18T00:00:00-08:00',timeZone:'America/Vancouver'
+};
+const override=process.env.PAW_CAMPAIGN_FILE||(existsSync('campaign.override.json')?'campaign.override.json':'');
+let campaign=baseCampaign;
+if(override){
+  if(photoMode)throw new Error('The nine-photo BC SPCA fixture cannot be applied to a different charity.');
+  const raw=JSON.parse(readFileSync(override,'utf8'));
+  const c=validateCampaign(raw,{donationOrigin:raw.donationUrl?new URL(raw.donationUrl).origin:undefined});
+  const {rows,schema,...settings}=c;
+  campaign={...settings,timeZone:'UTC'};
+  data.rows=rows;
+  delete data.checked;
+}
+data.campaign=campaign;
 const ids=data.rows.map(row=>String(row.id));
 if(ids.length<5||new Set(ids).size!==ids.length)throw new Error('The edition needs at least five distinct case IDs.');
 data.photoMode=photoMode;
@@ -27,13 +45,17 @@ for(const row of data.rows){
     if(bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')throw new Error('Expected WebP for case '+row.id);
     row.photo='data:image/webp;base64,'+bytes.toString('base64');
   }
-  row.isExcerpt=photoMode||!notes[row.id];
-  if(!row.isExcerpt)row.story=notes[row.id];
+  row.isExcerpt=!override&&(photoMode||!notes[row.id]);
+  if(!override&&!row.isExcerpt)row.story=notes[row.id];
 }
+const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let html=readFileSync('src/template.html','utf8')
+ .replaceAll('__TITLE__',()=>escape(campaign.title))
+ .replaceAll('__CHARITY_NAME__',()=>escape(campaign.charityName))
+ .replaceAll('__DONATION_LINK__',()=>campaign.donationUrl?'href="'+escape(campaign.donationUrl)+'"':'hidden')
  .replace('__DATA__',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
  .replace('__STYLE__',()=>['style','shop','account','routes','rip3d'].filter(n=>existsSync('src/'+n+'.css')).map(n=>readFileSync('src/'+n+'.css','utf8')).join('\n'))
- .replace('__APP__',()=>['prints','app','campaign','shop','account','routes'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
+ .replace('__APP__',()=>"window.pawCampaignConfig=Object.freeze(JSON.parse(document.querySelector('#story-data').textContent).campaign);\n"+['prints','app','campaign','shop','account','routes'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
 mkdirSync(out,{recursive:true});
 if (existsSync('src/rip3d.mjs')) {
   const {build}=await import('esbuild');

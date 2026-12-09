@@ -1,54 +1,61 @@
-# Pawprints — The Care Pack
+# Pawprints
 
-An independent animal-story discovery prototype: open a pet-themed pack, reveal five cards, read each animal's original BC SPCA appeal, and keep a collection. It is not a BC SPCA service or a donation processor.
+Turn a charity’s public stories into collectible packs. Open five cards, read the original stories, and keep a collection. The [working hackathon preview](https://preview-nfru--pawprints-aws.amplify.app/?release=real-spca-cards) uses nine BC SPCA appeals as an example. Pawprints is independent of BC SPCA.
 
-## Run
+## Run locally
 
-Requires Node.js 22.12+ and Python 3. `curl` is used for the source refresh; the optional private photo review also requires Pillow.
+Requires Node.js 22.12+ (with npm 10+) and Python 3.10+. The local build does not need an AWS account or API key.
 
 ```sh
-npm run refresh   # fetch current public listings and five linked appeals
-npm run build     # generate dist/index.html from the saved snapshot
+git clone https://github.com/magibot-eng/pawprints-care-pack.git
+cd pawprints-care-pack
+npm ci
+npm test
+npm run build
 python3 -m http.server 8080 --directory dist
 ```
 
-The normal build is dependency-free and uses original animal illustrations. It reads a dated snapshot; it does **not** automatically refresh while a visitor uses the site. For the private visual review only:
+Open [localhost:8080](http://localhost:8080). If the archived sample campaign is closed, use **Open a free demo pack**. Collecting and points in a local guest build stay in that browser. You do not have to fetch photos, invoke a model, or refresh the example data.
+
+To see where your own name and stories go, try the fictional configuration:
 
 ```sh
-npm run review    # refresh + local source photos + private-review/index.html
+PAW_CAMPAIGN_FILE=examples/fictional-campaign.json npm run build
 ```
 
-Do not publish `private-review/` or `.private-photos/` as part of the public repo or Amplify artifact. Those files are excluded from both upload and git patterns. Public photo usage and redistribution scope are not represented as cleared.
+This is a format example only. Its source paths are fictional and its donation link is disabled.
 
-## Architecture and current boundary
+## Make a campaign for your charity
 
-- `src/`: independently written UI and interactions, no carry-over project source.
-- `tools/sync.py`: bounded public-source discovery, plain text extraction and last-good snapshot.
-- `data/appeals.json`: checked date, source IDs, source links and short source excerpts.
-- `tools/build.mjs`: self-contained static artifact, public/private output modes.
-- `amplify.jsonc`: AWS Amplify **Gen 3**, frontend-only, build output `dist`.
-- Browser collection/progress is local until the account backend sprint is implemented. A local profile is not a cloud account; local points are not a shared leaderboard.
+1. **Bring your source.** Choose an authorized public HTTPS listing of the charity’s stories and, optionally, the official donation page. Set the approved campaign name and an explicit 7–14 day window.
+2. **Draft, then review.** Use [the operator workflow](backend/operator/README.md) or [start from a prompt with the local MCP server](docs/agent-integration.md). The Bedrock option drafts from real source evidence. A person checks the stories, dates, links and intended use before the campaign is staged. You can also supply reviewed stories yourself.
+3. **Build and test.** Follow the [charity setup and deploy guide](docs/charity-deploy.md) to provide your campaign config. Build locally and verify that the shop, five-card reveal, story links and CTA show your charity rather than the sample. If an official donation URL is omitted, the donate button is hidden.
+4. **Go from local to AWS.** In your own AWS account, use the same guide to stage an Amplify Gen 3 **preview** with Postgres migrations, Better Auth and the Data API. Import the reviewed edition into that preview; verify signed-in order, reload, collection, and opt-in standings. Production is a separate decision. [Check or roll back a release](docs/preview-release.md).
 
-The C$5 split is illustrative. No funds are collected, divided, verified or attributed to individual animals. Source appeal links and the separate BC SPCA external support action are deliberately distinct.
+### Hand the setup to another agent
 
-## Delivery
+Install the [Pawprints MCP server](docs/agent-integration.md), then use the prompt below. The agent prepares work for review; it does not get permission to publish, charge anyone or create AWS resources merely by being given a URL.
 
-[Deployment runbook](docs/deployment.md) · [Hackathon and source checklist](docs/release-checklist.md) · [Accounts and campaigns design](docs/accounts-campaigns.md) · [Unexecuted SQL sketch](backend/README.md)
+> Set up a Pawprints campaign for **[charity name]** using **[approved public story listing URL]**. Inspect the source first, use the approved Bedrock model only if I enabled it, and return an evidence-linked draft for human review. Use **[start and end with timezone]** and **[official donation URL or none]**. Prepare the local build and preview checklist. Stop before applying a database seed, connecting a paid service, or publishing.
 
-No live AWS URL or GitHub publication is asserted until deployment output and signed-out QA verify them. The public demo should demonstrate its real source-refresh path, not describe a fixed snapshot as a live integration.
+## What is real and what is simulated
 
-## Pack-flow benchmark
+| Part | What it does |
+| --- | --- |
+| Amplify preview | Hosts the static experience, supports a separate preview deploy and reversible frontend releases. |
+| Better Auth + Postgres + Data API | Saves signed-in orders, collections and scores. Only the owner sees their private records; the leaderboard requires opt-in. |
+| Bedrock + MCP | Drafts candidate stories from known sources through the operator’s AWS credentials. The optional native AWS connection is separate. Review remains human, and the MCP is not an anonymous web API. |
+| Donation link | Opens the charity’s official page, when configured. The charity or its provider processes the donation and any receipts. |
+| Pack checkout and split | A demo. Each of five positions represents one illustrative share, including duplicate draws. Pawprints never charges or routes that money. |
 
-The opening sequence and purchase-to-collection decisions are captured in [NBA Top Shot benchmark](docs/top-shot-benchmark.md). This demo does not take payments. The number shown in the shop is illustrative; supporting the charity is a separate action on its official site.
+See [deployment evidence and rollback](docs/preview-release.md), [Bedrock handoff](docs/bedrock-integration.md), [privacy and data design](docs/accounts-campaigns.md), and the [editable foil-pack asset kit](assets/pawprints-pack/). The repo has no bundled appeal photographs or account secrets. Use the image staging option appropriate to your approved demo assets; do not commit private photos.
 
-## Toolkit evidence
+## Developer checks
 
-AWS CLI 2.43.5 installed the official `aws-amplify` v3 skill for Codex. The installed skill's frontend-only workflow produced `amplify.jsonc` with `aws amplifygen3 local init --type frontend-only`; its preview workflow was used for the real Amplify deployment. The initial Amplify deployment ID was `gcf5ds61jp`. Document the exact final deployment ID and reproduce the signed-out ship gate before submission.
+```sh
+npm test
+node tools/campaign-build-test.mjs
+npm run build
+```
 
-## Pack generator and judging evidence
-
-See [competition and UX acceptance](docs/competition-validation.md) for the local Bedrock CLI/MCP tool, its limitations, and how to verify the judging criteria.
-
-## Reusable 3D asset
-
-The [foil pack source kit](assets/pawprints-pack/) includes an editable Blender/glTF model, separate peel strip, front/back textures, a UV template and instructions for recoloring or replacing the artwork. It contains no animal photographs from charity appeals.
+Browser, database and MCP fixture checks are documented alongside their workflows. Run hosted smoke checks separately; a local test is not proof of OTP email delivery, a production deploy, or a real transfer.

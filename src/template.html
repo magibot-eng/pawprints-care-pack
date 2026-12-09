@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#112e26"><title>Pawprints • The Care Pack</title><style>__STYLE__</style></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#112e26"><title>Pawprints • __TITLE__</title><style>__STYLE__</style></head><body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
   <g id="field-leaf" fill="none" stroke="currentColor" stroke-width="1">
     <path d="M0 0Q-20-26 4-65Q23-24 0 0ZM0 0L4-61M1-10L-6-24M1-17L9-30M2-24L-4-36M2-32L8-44M3-39L0-47"/>
@@ -17,7 +17,7 @@
   </g>
   <g id="field-corner"><use href="#field-sprig" transform="translate(-12 412) rotate(12) scale(1.28)"/><use href="#field-sprig" transform="translate(-24 416) rotate(57) scale(1.16)"/><use href="#field-sprig" transform="translate(49 434) rotate(76) scale(.92)"/></g>
 </defs></svg>
-<header class="game-header"><a class="logo" href="#shop" aria-label="Pawprints home"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor"/><circle cx="20" cy="20" r="15.5" fill="none" stroke="currentColor" stroke-dasharray="1 2"/><g fill="currentColor"><ellipse cx="12" cy="18" rx="2.1" ry="3"/><ellipse cx="17" cy="14" rx="2.2" ry="3.2"/><ellipse cx="23" cy="14" rx="2.2" ry="3.2"/><ellipse cx="28" cy="18" rx="2.1" ry="3"/><path d="M13 25q0-2 4-5 3-4 6 0 4 3 4 5 0 4-5 2h-4q-5 2-5-2Z"/></g></svg>Pawprints</a><nav class="game-nav" aria-label="Main screens"><a href="#shop" data-screen="shop">Shop</a><a href="#rip" data-screen="rip">Rip</a><button id="binder" type="button">Collection <b id="tally">0</b></button></nav><div class="game-profile"><button id="top-points" type="button" aria-label="Discovery points and standings"><strong>0</strong><span>PTS</span></button><a href="#profile" class="profile-link" aria-label="Profile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>Profile</span></a><details id="menu-popover"><summary aria-label="Settings and menu"><span></span><span></span><span></span></summary><div class="game-menu"><a href="#shop">Pack Shop</a><a href="#rip">Pack Rip</a><a href="#collection">Collection</a><a href="#profile">Profile &amp; standings</a><a href="https://bcspca.donorsupport.co/-/XSQEKDUZ" target="_blank" rel="noopener noreferrer">Support BC SPCA ↗</a></div></details></div></header>
+<header class="game-header"><a class="logo" href="#shop" aria-label="Pawprints home"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor"/><circle cx="20" cy="20" r="15.5" fill="none" stroke="currentColor" stroke-dasharray="1 2"/><g fill="currentColor"><ellipse cx="12" cy="18" rx="2.1" ry="3"/><ellipse cx="17" cy="14" rx="2.2" ry="3.2"/><ellipse cx="23" cy="14" rx="2.2" ry="3.2"/><ellipse cx="28" cy="18" rx="2.1" ry="3"/><path d="M13 25q0-2 4-5 3-4 6 0 4 3 4 5 0 4-5 2h-4q-5 2-5-2Z"/></g></svg>Pawprints</a><nav class="game-nav" aria-label="Main screens"><a href="#shop" data-screen="shop">Shop</a><a href="#rip" data-screen="rip">Rip</a><button id="binder" type="button">Collection <b id="tally">0</b></button></nav><div class="game-profile"><button id="top-points" type="button" aria-label="Discovery points and standings"><strong>0</strong><span>PTS</span></button><a href="#profile" class="profile-link" aria-label="Profile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>Profile</span></a><details id="menu-popover"><summary aria-label="Settings and menu"><span></span><span></span><span></span></summary><div class="game-menu"><a href="#shop">Pack Shop</a><a href="#rip">Pack Rip</a><a href="#collection">Collection</a><a href="#profile">Profile &amp; standings</a><a data-charity-donation __DONATION_LINK__ target="_blank" rel="noopener noreferrer">Support __CHARITY_NAME__ ↗</a></div></details></div></header>
 <div id="shop-view" class="game-screen" role="main" hidden>
 <div class="landing-layout"><div class="shop-layout">
 <section class="shop-preview" aria-label="The sealed Care Pack and two sample cards">
@@ -28,7 +28,7 @@
   </svg>
   <div id="shop-pack-visual" aria-hidden="true"></div>
 </section>
-<section class="screen-heading"><p class="eyebrow">Field notes · Series 01</p><h1 tabindex="-1">The Care Pack</h1><p>Open five cards drawn at random from <span id="edition-count"></span> real BC SPCA stories.</p></section>
+<section class="screen-heading"><p class="eyebrow">Field notes · Series 01</p><h1 tabindex="-1">__TITLE__</h1><p>Open five cards drawn at random from <span id="edition-count"></span> real __CHARITY_NAME__ stories.</p></section>
 <section class="pack-shop" aria-label="Demo packs">
 <form class="shop-buy" id="purchase-packs">
 <div class="shop-price"><div class="price-line"><strong>C$5 per pack</strong><details id="money-info"><summary aria-label="Where does the money go?">i</summary><div class="money-tip"><strong>Where the money goes</strong><p>Each C$5 pack splits into five C$1 shares, one per card. Two cards for the same recipient mean C$2 for them.</p><p>Demo checkout does not charge you or send money.</p></div></details></div><span>Demo only · No charge</span></div>
@@ -41,7 +41,7 @@
 <aside class="pack-tray" aria-labelledby="tray-title"><div class="tray-heading"><h2 id="tray-title" tabindex="-1">Sealed packs</h2><b id="pack-tray-count">0</b></div>
 <div id="tray-progress" hidden><p role="status">Finish your current pack before choosing another.</p><button type="button" id="resume-pack">Resume current pack →</button></div>
 <p class="tray-help">Choose a pack to open.</p><div class="pack-tray-items" id="pack-tray-items"></div></aside></div><aside class="landing-standings" aria-labelledby="landing-standings-title">
-  <div class="landing-clock"><p class="eyebrow">Campaign 01</p><strong id="landing-time">December 8–17</strong><p id="landing-dates">December 8–17, 2026 · Pacific time</p></div>
+  <div class="landing-clock"><p class="eyebrow">Campaign 01</p><strong id="landing-time">Campaign</strong><p id="landing-dates"></p></div>
   <h2 id="landing-standings-title">Standings</h2>
   <div id="landing-board"></div>
   <div class="landing-local-score"><span>Your points on this device</span><strong id="landing-local-points">0</strong></div>
@@ -54,7 +54,7 @@
   <div class="checkout-layout">
     <section class="checkout-item">
       <div id="checkout-pack-visual" class="shop-preview" aria-hidden="true"></div>
-      <div class="checkout-product"><div><h2>The Care Pack</h2><p><span id="checkout-qty"></span> × C$5.00</p></div><a id="checkout-edit" href="#quantity">Edit quantity</a></div>
+      <div class="checkout-product"><div><h2>__TITLE__</h2><p><span id="checkout-qty"></span> × C$5.00</p></div><a id="checkout-edit" href="#quantity">Edit quantity</a></div>
     </section>
     <section class="checkout-summary">
       <p class="eyebrow">Order summary</p>
@@ -78,7 +78,7 @@
   <div id="rail-items"></div>
 </aside></div>
 <section id="recap" hidden><p class="eyebrow" id="recap-label">THE CARE PACK · 01</p><h2 id="recap-title">Meet the pack</h2><div id="grid" class="grid"></div><div id="campaign-profile"></div>
-<details id="split"><summary>Where this pack would give</summary><div class="split-inner"><p>C$5 split into five C$1 shares. No money was sent in this demo.</p><ul id="amounts"></ul><button id="hide-split">Hide example</button></div></details><p><a class="primary" href="https://bcspca.donorsupport.co/-/XSQEKDUZ" target="_blank" rel="noopener noreferrer">Support BC SPCA</a> <button id="reset">Open another pack</button></p></section>
+<details id="split"><summary>Where this pack would give</summary><div class="split-inner"><p>C$5 split into five C$1 shares. No money was sent in this demo.</p><ul id="amounts"></ul><button id="hide-split">Hide example</button></div></details><p><a class="primary" data-charity-donation __DONATION_LINK__ target="_blank" rel="noopener noreferrer">Support __CHARITY_NAME__</a> <button id="reset">Open another pack</button></p></section>
 </main><section id="profile-view" class="game-screen" hidden><section class="screen-heading"><p class="eyebrow">YOUR FIELD NOTES</p><h1>Profile</h1></section><section id="campaign" aria-label="Limited campaign and profile"></section><section id="paw-account" aria-label="Online account"></section></section>
 <dialog id="inspect" aria-labelledby="pet-name"><button id="close" aria-label="Close story">×</button><div id="detail"></div><button id="back">Back to cards</button></dialog>
 <footer hidden></footer><script type="application/json" id="story-data">__DATA__</script><script>__APP__</script></body></html>

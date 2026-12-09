@@ -10,7 +10,7 @@
     "build": "node tools/build.mjs",
     "refresh": "python3 tools/sync.py",
     "review": "python3 tools/sync.py --private-photos && node tools/build.mjs --private-photos",
-    "test": "node tools/campaign-test.mjs && node tools/account-test.mjs && python3 -m unittest packgen.test_generator"
+    "test": "node tools/campaign-test.mjs && node tools/account-test.mjs && node tools/campaign-build-test.mjs && node backend/operator/test-amplify-preflight.mjs && python3 -B -m unittest packgen.test_generator packgen.test_mcp"
   },
   "dependencies": {
     "@aws-amplifygen3/backend-client-js": "1.0.0",

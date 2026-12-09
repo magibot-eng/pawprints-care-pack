@@ -26,12 +26,10 @@
     dst.dataset.signature=sig;
     q('#landing-standings-title').textContent=sample?'Sample standings':'Campaign standings';
     const dates=q('#landing-dates');
-    dates.textContent='December 8–17, 2026 · Pacific time';
-    if(publicCampaign){
-      const start=Date.parse(publicCampaign.starts_at), end=Date.parse(publicCampaign.ends_at)-1;
-      const fmt=new Intl.DateTimeFormat('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:'America/Vancouver'});
-      dates.textContent=Number.isFinite(start)&&end>=start?fmt.formatRange(start,end)+' · Pacific time':'';
-    }
+    const c=window.pawCampaignConfig;
+    const begin=Date.parse(publicCampaign?.starts_at||c?.startsAt), end=Date.parse(publicCampaign?.ends_at||c?.endsAt)-1;
+    const fmt=new Intl.DateTimeFormat('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:c?.timeZone||'America/Vancouver'});
+    dates.textContent=Number.isFinite(begin)&&end>=begin?fmt.formatRange(begin,end):'';
     const list=document.createElement('ol');
     const medals=['gold','silver','bronze'];
     for(const [i,row] of rows.entries()){

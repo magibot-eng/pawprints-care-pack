@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {preflight} from './amplify-preflight.mjs';
 import {makeV2} from './import-v2.mjs';
+import {prepareCampaign} from '../../tools/prepare-campaign.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const bytes=x=>Buffer.from(JSON.stringify(x));
 const root='https://stories.charity.example.org/';
@@ -29,10 +30,21 @@ try{
  assert.match(ready.previewSeedCommand,/'--env' 'preview'/);
  assert.doesNotMatch(ready.previewSeedCommand,/production/);
  assert.equal(ready.sqlSha256,hash(nine.sql));
+ const cfg=await prepareCampaign(nine.folder,{charityName:'Example Rescue',
+   donationUrl:'https://donations.charity.example.org/give',donationOrigin:'https://donations.charity.example.org/'});
+ assert.equal(cfg.title,'Care Stories');assert.equal(cfg.rows.length,9);
+ assert.equal(cfg.donationUrl,'https://donations.charity.example.org/give');
+ assert.equal(cfg.rows[0].need,'Charity appeal');
+ assert.equal(cfg.rows[0].id,hash(cfg.rows[0].url).slice(0,14));
+ assert.ok(!JSON.stringify(cfg).includes('evidence_quote'));
+ await assert.rejects(prepareCampaign(nine.folder,{charityName:'Example Rescue',
+   donationUrl:'https://wrong.example.org/give',donationOrigin:'https://donations.charity.example.org/'}),/approved recipient/);
+
  await assert.rejects(preflight(nine.folder,{...target,app:'--allow-destroy'}),/Invalid app/);
  for(const count of [5,8,10,12]){
    const {folder}=await archive(count), held=await preflight(folder,target);
    assert.equal(held.status,'hold_offline');assert.equal(held.approvedCards,count);assert.equal(held.previewSeedCommand,undefined);
+   assert.equal((await preflight(folder,{...target,rosterVersion:4})).status,'ready_for_review');
  }
  const altered=await archive(9);await writeFile(join(altered.folder,'offline.sql'),'select 1;');
  await assert.rejects(preflight(altered.folder,target),/manifest hash/);
@@ -41,7 +53,7 @@ try{
  await assert.rejects(preflight(altered.folder,target),/fresh regeneration/);
  await rm(join(altered.folder,'offline.sql'));await symlink(join(nine.folder,'offline.sql'),join(altered.folder,'offline.sql'));
  await assert.rejects(preflight(altered.folder,target),/ELOOP/);
- console.log('Offline seed preflight: exact nine, preview only; wrong size held, altered and symlinked SQL refused.');
+ console.log('Offline seed preflight: exact nine, preview only; older V3 wrong size held, V4 approved, portable config, altered and symlinked SQL refused.');
  if(process.env.PGLITE_MODULE){
    const {PGlite}=await import(process.env.PGLITE_MODULE);
    const db=await PGlite.create();

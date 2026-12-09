@@ -7,7 +7,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const bytes=x=>Buffer.from(JSON.stringify(x));
 const lit=x=>`convert_from(decode('${Buffer.from(x,'utf8').toString('base64')}', 'base64'), 'UTF8')`;
 function uuid(...parts){const b=createHash('sha256').update(JSON.stringify(parts)).digest().subarray(0,16);b[6]=(b[6]&15)|128;b[8]=(b[8]&63)|128;const h=b.toString('hex');return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-')}
-export function makeV2({draftBytes,reviewBytes,start,days,approvedOffline=false}){
+export function prepareEditionV2({draftBytes,reviewBytes,start,days,approvedOffline=false}){
  if(!approvedOffline)throw Error('Explicit approval required.');
  if(draftBytes.length>512000||reviewBytes.length>512000)throw Error('Input too large.');
  const d=JSON.parse(draftBytes),r=JSON.parse(reviewBytes);
@@ -26,7 +26,11 @@ export function makeV2({draftBytes,reviewBytes,start,days,approvedOffline=false}
  if(out.size!==n)throw Error('Every card needs a unique source.');
  const records=[...out.values()].sort((a,b)=>a.sourceUrl.localeCompare(b.sourceUrl,'en'));
  const id=uuid('pawprints.v2.edition',common.begins,common.ends,records.map(c=>c.sourceUrl));
- const rows=records.map(c=>[id,uuid('pawprints.v2.card',id,c.sourceUrl),c.caseId,c.sourceUrl,c.sourceCheckedAt,c.title,c.story,c.finish]);
+ return {...common,id,cards:records.map(c=>({...c,id:uuid('pawprints.v2.card',id,c.sourceUrl)}))};
+}
+export function makeV2(input){
+ const common=prepareEditionV2(input),{id}=common;
+ const rows=common.cards.map(c=>[id,c.id,c.caseId,c.sourceUrl,c.sourceCheckedAt,c.title,c.story,c.finish]);
  const result=`-- Offline V2 edition; reviewed artifact only, SQL is not executed.
 begin;
 set local timezone = 'UTC';

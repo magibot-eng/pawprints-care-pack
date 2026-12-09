@@ -1,12 +1,24 @@
 /* Campaign layer. Standalone by design; the account-backed board is a later adapter. */
 (() => {
   'use strict';
-  const CAMPAIGN = Object.freeze({
-    id: 'care-pack-2026-12', title: 'The Care Pack',
-    start: Date.parse('2026-12-08T00:00:00-08:00'),
-    end: Date.parse('2026-12-18T00:00:00-08:00'),
-    startLabel: 'December 8', endLabel: 'December 17, 2026', pointsPerCard: 20,
-  });
+  const setup=window.pawCampaignConfig||{
+    id:'care-pack-2026-12',title:'The Care Pack',charityName:'BC SPCA',
+    sourceOrigin:'https://medical.spca.bc.ca',startsAt:'2026-12-08T00:00:00-08:00',
+    endsAt:'2026-12-18T00:00:00-08:00',timeZone:'America/Vancouver'
+  };
+  const start=Date.parse(setup.startsAt),end=Date.parse(setup.endsAt);
+  const dateOptions={month:'long',day:'numeric',timeZone:setup.timeZone};
+  const short=new Intl.DateTimeFormat('en-CA',dateOptions),full=new Intl.DateTimeFormat('en-CA',{...dateOptions,year:'numeric'});
+  const CAMPAIGN=Object.freeze({id:setup.id,title:setup.title,start,end,
+    startLabel:short.format(start),endLabel:full.format(end-1),
+    display:full.formatRange(start,end-1),pointsPerCard:20});
+  function sourceUrl(value){
+    try{
+      const u=new URL(value);
+      if(u.protocol==='https:'&&u.origin===setup.sourceOrigin&&!u.username&&!u.password)return u.href;
+    }catch{}
+    return setup.sourceOrigin+'/';
+  }
   const STORE = 'pawprints-profile-v1';
   const q = s => document.querySelector(s);
   const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -37,7 +49,7 @@
     const url = String(row.url || '');
     return {id: String(row.id), name: String(row.name || 'Animal story'), species: String(row.species || 'Animal'),
       need: String(row.need || 'Medical Emergency'), story: String(row.story || ''),
-      url: /^https:\/\/medical\.spca\.bc\.ca\/animal\/\d+\/$/.test(url) ? url : 'https://medical.spca.bc.ca/',
+      url: sourceUrl(url),
       tone: String(row.tone || 'clay'), photo: typeof row.photo === 'string' && /^(data:image\/|https:\/\/medical\.spca\.bc\.ca\/)/.test(row.photo) ? row.photo : '',
       collectedAt: at, campaignId: CAMPAIGN.id};
   }
@@ -50,7 +62,7 @@
     const phase = phaseAt(now);
     const remaining = Math.max(0, CAMPAIGN.end - now);
     const days = Math.floor(remaining / 86400000), hours = Math.floor(remaining % 86400000 / 3600000);
-    return { phase, remaining, label: phase === 'upcoming' ? 'Opens December 8' : phase === 'ended' ? 'Campaign ended' : `${days}d ${hours}h remaining` };
+    return { phase, remaining, label: phase === 'upcoming' ? 'Opens '+CAMPAIGN.startLabel : phase === 'ended' ? 'Campaign ended' : `${days}d ${hours}h remaining` };
   }
   const styles = document.createElement('style');
   styles.textContent = `
@@ -76,7 +88,7 @@
   function renderCampaign() {
     const host = q('#campaign'); if (!host) return;
     const st = status();
-    host.innerHTML = `<div class="campaign-band"><div class="campaign-label"><p class="eyebrow">CAMPAIGN 01 · TEN DAYS OF DISCOVERY</p><p><strong>${CAMPAIGN.startLabel}–17, 2026</strong> · Pacific time</p><span class="campaign-status" data-phase="${st.phase}">${st.label}</span></div><div class="campaign-score"><strong>${points()}</strong><span>DISCOVERY POINTS</span><div class="campaign-progress"><i style="width:${Math.min(100,state.campaignCards.length/Math.max(1,sourceRows.length)*100)}%"></i></div></div></div><nav class="campaign-nav" aria-label="Campaign and profile"><button data-campaign-pane="profile" aria-pressed="${activePane==='profile'}">My profile</button><button data-campaign-pane="standings" aria-pressed="${activePane==='standings'}">Campaign standings</button><button id="campaign-share">Share a story ↗</button></nav><div id="campaign-pane" class="campaign-pane"></div><p id="campaign-feedback" class="campaign-feedback" role="status"></p>`;
+    host.innerHTML = `<div class="campaign-band"><div class="campaign-label"><p class="eyebrow">DISCOVERY CAMPAIGN</p><p><strong>${CAMPAIGN.display}</strong></p><span class="campaign-status" data-phase="${st.phase}">${st.label}</span></div><div class="campaign-score"><strong>${points()}</strong><span>DISCOVERY POINTS</span><div class="campaign-progress"><i style="width:${Math.min(100,state.campaignCards.length/Math.max(1,sourceRows.length)*100)}%"></i></div></div></div><nav class="campaign-nav" aria-label="Campaign and profile"><button data-campaign-pane="profile" aria-pressed="${activePane==='profile'}">My profile</button><button data-campaign-pane="standings" aria-pressed="${activePane==='standings'}">Campaign standings</button><button id="campaign-share">Share a story ↗</button></nav><div id="campaign-pane" class="campaign-pane"></div><p id="campaign-feedback" class="campaign-feedback" role="status"></p>`;
     host.querySelectorAll('[data-campaign-pane]').forEach(b => b.onclick=()=>{activePane=activePane===b.dataset.campaignPane?'':b.dataset.campaignPane;renderCampaign();});
     q('#campaign-share').onclick=share;
     renderPane();
@@ -93,7 +105,7 @@
   }
   function renderProfile(collection=false) {
     const host=q('#campaign-profile');if(!host)return;
-    host.innerHTML=`<div class="campaign-profile-line"><strong>${safe(state.name)}</strong><span>${Object.keys(state.cards).length} collected stories</span><span>${points()} campaign points</span><span>Yours to keep after December 17</span></div>`;
+    host.innerHTML=`<div class="campaign-profile-line"><strong>${safe(state.name)}</strong><span>${Object.keys(state.cards).length} collected stories</span><span>${points()} campaign points</span><span>Yours to keep after the campaign</span></div>`;
     if(!collection)return;
     const currentIds=new Set(sourceRows.map(s=>s.id));
     const older=Object.values(state.cards).filter(s=>!currentIds.has(s.id));
@@ -107,7 +119,7 @@
     const current=window.pawCurrentStory?.()||sourceRows[0];
     if(!current){flash('Open a pack first to find a story to share.');return;}
     const url=typeof storyLink==='function'?storyLink(current):current.url;
-    const payload={title:`Meet ${current.name} · Pawprints`,text:`I discovered ${current.name}’s BC SPCA care story in Pawprints. Meet the animals behind the appeals.`,url};
+    const payload={title:`Meet ${current.name} · Pawprints`,text:`I discovered ${current.name}’s care story in Pawprints, from ${setup.charityName}.`,url};
     if(typeof navigator.share==='function'){
       try{await navigator.share(payload);flash('Story shared.');return;}catch(err){if(err?.name==='AbortError')return;}
     }
