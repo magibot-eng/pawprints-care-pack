@@ -11,7 +11,10 @@ const {chromium} = require(process.env.PAW_PLAYWRIGHT || 'playwright');
 const root = path.resolve(__dirname, '..');
 const origin = 'https://pawprints.test';
 const backend = 'https://account.test';
-const apiKey = 'local-test-publishable-key';
+const keySegment=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
+const apiKey = [keySegment({alg:'HS256',kid:'amplifygen3-apikey-hmac-v1'}),keySegment({
+  'https://amplifygen3.aws/claims/apikey_type':'publishable',aud:backend,fixture:'x'.repeat(930)
+}),'b2ZmbGluZS10ZXN0'].join('.');
 const uid = 'test-reader';
 const email = 'reader@example.test';
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12,'0');

@@ -46,12 +46,26 @@ if (existsSync('src/rip3d.mjs')) {
 }
 const backendUrl=process.env.AMPLIFY_BACKEND_URL;
 const publicKey=process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
+// AWS injects a branch publishable key as a compact JWS. The gateway
+// verifies the signature; this build-time check prevents shipping a secret
+// key or bearer token when an environment variable is set incorrectly.
+function isPublishableKey(value){
+  if(/^hpk_v1\.[A-Za-z0-9_-]{12,4096}$/.test(value))return true;
+  if(value.length>4096||!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value))return false;
+  const [header,payload]=value.split('.');
+  try{
+    const h=JSON.parse(Buffer.from(header,'base64url').toString('utf8'));
+    const p=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));
+    return h?.alg==='HS256'&&h?.kid==='amplifygen3-apikey-hmac-v1'&&
+      p?.['https://amplifygen3.aws/claims/apikey_type']==='publishable';
+  }catch{return false;}
+}
 const accountPath=out+'/account-bootstrap.js';
 if (!photoMode && (backendUrl || publicKey)) {
   if(!backendUrl || !publicKey) throw new Error('Amplify Account configuration is incomplete.');
   const u=new URL(backendUrl);
   if(u.protocol!=='https:' || u.username || u.password) throw new Error('Invalid Amplify Account HTTPS URL');
-  if(!/^[A-Za-z0-9._~+-]{16,512}$/.test(publicKey)) throw new Error('Unexpected Amplify publishable key format');
+  if(!isPublishableKey(publicKey)) throw new Error('Unexpected Amplify publishable key format');
   const {build}=await import('esbuild');
   await build({entryPoints:['src/account-bootstrap.mjs'],outfile:accountPath,platform:'browser',bundle:true,format:'iife',minify:true,define:{
     __PAW_PUBLIC_BACKEND_URL__:JSON.stringify(backendUrl),__PAW_PUBLIC_BACKEND_KEY__:JSON.stringify(publicKey)
