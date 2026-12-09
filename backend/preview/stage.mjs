@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 
-const [ref, outInput, exactOrigin] = process.argv.slice(2);
+const [ref, outInput, exactOrigin, assetsFlag, assetsDir, ...extra] = process.argv.slice(2);
 const fail = message => { throw new Error(message); };
-if (!ref || !outInput || !exactOrigin || !isAbsolute(outInput))
-  fail('Usage: node backend/preview/stage.mjs <reviewed-git-ref> <new-absolute-folder> <verified-Amplify-preview-origin>');
+if (!ref || !outInput || !exactOrigin || !isAbsolute(outInput) || extra.length || (assetsFlag && (assetsFlag!=='--hackathon-photos'||!assetsDir||!isAbsolute(assetsDir))))
+  fail('Usage: node backend/preview/stage.mjs <reviewed-git-ref> <new-absolute-folder> <verified-Amplify-preview-origin> [--hackathon-photos <absolute-approved-assets-dir>]');
 const origin = new URL(exactOrigin);
 if (origin.protocol !== 'https:' || origin.username || origin.password ||
     origin.port || origin.pathname !== '/' || origin.search || origin.hash ||
@@ -20,7 +20,7 @@ const commit = execFileSync('git',['rev-parse','--verify','--end-of-options',ref
 const archive = execFileSync('git',['archive','--format=tar',commit],{cwd:root,maxBuffer:80*1024*1024});
 mkdirSync(out,{mode:0o700});
 execFileSync('tar',['-xf','-','-C',out],{input:archive});
-for(const path of ['.private-photos','private-review','.secrets','.env','.env.local','amplify.local.json'])
+for(const path of ['.private-photos','private-review','hackathon-demo-assets','.secrets','.env','.env.local','amplify.local.json'])
   if (existsSync(join(out,path))) fail('Unsafe path in reviewed commit: '+path);
 if(existsSync(join(out,'migrations'))) fail('Root migrations already exist; review migration ordering before continuing');
 const parseJsonc = source => JSON.parse(source.replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, match=>match.startsWith('"')?match:''));
@@ -34,6 +34,24 @@ if(!origin.hostname.endsWith('--'+project.name+'.amplify.app'))
 const auth = JSON.parse(readFileSync(join(out,'backend/preview/auth-template.json'),'utf8'));
 auth.trustedOrigins=[origin.origin];
 project.backend={auth};
+let photoCount=0;
+if(assetsDir){
+  if(origin.origin!=='https://preview-nfru--pawprints-aws.amplify.app')
+    fail('The photo demo is pinned to the authorized Pawprints preview');
+  const roster=JSON.parse(readFileSync(join(out,'data/care-pack-edition.json'),'utf8')).rows;
+  const ids=roster.map(row=>String(row.id));
+  if(ids.length!==9||new Set(ids).size!==9||ids.some(id=>!/^\d+$/.test(id)))fail('Expected the approved nine-case roster');
+  const images=ids.map(id=>{
+    const bytes=readFileSync(join(assetsDir,id+'.webp'));
+    if(bytes.length>350_000||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')
+      fail('Invalid approved WebP '+id);
+    return {id,bytes};
+  });
+  mkdirSync(join(out,'hackathon-demo-assets'),{mode:0o700});
+  for(const {id,bytes} of images)writeFileSync(join(out,'hackathon-demo-assets',id+'.webp'),bytes,{flag:'wx'});
+  project.deploy.build='npm run build -- --hackathon-photos';
+  photoCount=images.length;
+}
 writeFileSync(join(out,'amplify.preview.jsonc'),JSON.stringify(project,null,2)+'\n',{flag:'wx'});
 mkdirSync(join(out,'migrations'));
 // Never rename, reorder, or alter the bytes of an existing migration.
@@ -49,6 +67,6 @@ const migrations=expected.map(([source,migration,wanted])=>{
   writeFileSync(join(out,'migrations',migration),sql,{flag:'wx'});
   return {migration,sha};
 });
-const manifest={commit,...migrations[0],migrations,app:project.name,environment:'preview',origin:origin.origin};
+const manifest={commit,...migrations[0],migrations,app:project.name,environment:'preview',origin:origin.origin,...(photoCount?{photoCount}:{})};
 writeFileSync(join(out,'preview-stage.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({out,...manifest},null,2));

@@ -128,7 +128,7 @@
     requireValue(typeof raw.pet_name==='string'&&raw.pet_name.trim()&&raw.pet_name.length<=160&&
       raw.source_url===base.url&&['standard','gold','foil'].includes(raw.finish)&&
       (raw.approved_story==null||typeof raw.approved_story==='string'&&raw.approved_story.length<=900));
-    return {...base,photo:undefined,name:raw.pet_name,story:raw.approved_story||base.story,
+    return {...base,name:raw.pet_name,story:base.photo?base.story:raw.approved_story||base.story,
       url:raw.source_url,tone:raw.finish==='foil'?'rose':raw.finish==='gold'?'gold':base.tone==='rose'?'clay':base.tone};
   }
   function validateReveal(result,id,position,rows){

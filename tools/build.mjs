@@ -1,6 +1,8 @@
 import {mkdirSync,readFileSync,writeFileSync,rmSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
-const photoMode=process.argv.includes('--private-photos'), out=resolve(photoMode?'private-review':'dist');
+const privatePhotos=process.argv.includes('--private-photos'), hackathonPhotos=process.argv.includes('--hackathon-photos');
+if(privatePhotos&&hackathonPhotos)throw new Error('Choose one photo build.');
+const photoMode=privatePhotos||hackathonPhotos, out=resolve(privatePhotos?'private-review':'dist');
 // A published series keeps its case IDs and print order when the daily feed refreshes.
 const edition='data/care-pack-edition.json';
 const data=JSON.parse(readFileSync(existsSync(edition)?edition:'data/appeals.json','utf8'));
@@ -15,17 +17,17 @@ const notes = {
  '1574':'Fluffy’s guardians reached out when they couldn’t provide the urgent care she needed. Her appeal follows the treatment of an abscess.'
 };
 for(const row of data.rows){
-  // No implicit photo fallback. Public builds never carry source URLs or bytes,
+  // No implicit photo fallback. The default build never packages photo bytes,
   // even if an imported row already contains an embedded private photo.
   delete row.photo;
   delete row.photoUrl;
   if(photoMode){
     if(!/^\d+$/.test(String(row.id)))throw new Error('Invalid private photo case ID');
-    const bytes=readFileSync('.private-photos/'+row.id+'.webp');
+    const bytes=readFileSync((hackathonPhotos?'hackathon-demo-assets':'.private-photos')+'/'+row.id+'.webp');
     if(bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')throw new Error('Expected WebP for case '+row.id);
     row.photo='data:image/webp;base64,'+bytes.toString('base64');
   }
-  row.isExcerpt=!notes[row.id];
+  row.isExcerpt=photoMode||!notes[row.id];
   if(!row.isExcerpt)row.story=notes[row.id];
 }
 let html=readFileSync('src/template.html','utf8')
@@ -36,7 +38,7 @@ mkdirSync(out,{recursive:true});
 if (existsSync('src/rip3d.mjs')) {
   const {build}=await import('esbuild');
   const renderer=await build({entryPoints:['src/rip3d.mjs'],bundle:true,platform:'browser',target:['es2020'],format:'iife',minify:true,write:false,legalComments:'inline'});
-  if(photoMode){
+  if(privatePhotos){
     const js=renderer.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
     html=html.replace('</body>',()=>'<script>'+js+'</script></body>');
   } else {
@@ -61,7 +63,7 @@ function isPublishableKey(value){
   }catch{return false;}
 }
 const accountPath=out+'/account-bootstrap.js';
-if (!photoMode && (backendUrl || publicKey)) {
+if (!privatePhotos && (backendUrl || publicKey)) {
   if(!backendUrl || !publicKey) throw new Error('Amplify Account configuration is incomplete.');
   const u=new URL(backendUrl);
   if(u.protocol!=='https:' || u.username || u.password) throw new Error('Invalid Amplify Account HTTPS URL');
