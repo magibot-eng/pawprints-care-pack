@@ -59,8 +59,9 @@
   }
   const ticks=(radius,n,length)=>many(n,i=>group('rotate('+360*i/n+')',
     path('M0 -'+radius+'v'+(i%5===0?length*1.7:length),'none',metal,i%5===0?1.7:.85)));
-  const seal=circle(30,'#061a15','#231805',4)+circle(29,metal)+circle(25.8,'#11342a','#fff0bc',1.1)+
-    ticks(24,48,2)+at(0,1,'<use xlink:href="#paw" color="#f8d58a"/>',.94);
+  const ring=circle(30,'#061a15','#231805',4)+circle(29,metal)+circle(25.8,'#11342a','#fff0bc',1.1)+ticks(24,48,2);
+  const seal=ring+at(0,1,'<use xlink:href="#paw" color="#f8d58a"/>',.94);
+  const storySeal=ring+path('M-13 -17H13V17H-13ZM-8 8 -3 2 1 6 6 -2 11 8Z',metal,'#f8d58a',1);
   const glint=(x,y,s)=>at(x,y,'<use xlink:href="#spark"/>',s);
   function frond(){
     return path('M0 0Q39-98 16-192','none',metal,1.6)+many(5,i=>{
@@ -168,7 +169,7 @@
     const tagWidth=Math.max(102,39+species.length*12);
     const body=rect(ink)+(photo?portrait(photo,entry):sourcePanel(native?id:serial,entry?.tint||'#214a3e'))+
       rect('url(#shade)')+laminate(kind)+
-      at(53,53,seal)+group('translate('+(466-tagWidth)+' 34)',path('M0 0H'+tagWidth+'V33H12L0 21Z',ink,metal,1.3)+
+      at(53,53,native?seal:storySeal)+group('translate('+(466-tagWidth)+' 34)',path('M0 0H'+tagWidth+'V33H12L0 21Z',ink,metal,1.3)+
         text(tagWidth/2+2,23,species,16,paper,{...center,space:1.7}))+
       group('translate(0 2)',title('#020b09'))+title(kind==='satin'?paper:metal)+
       text(36,552,caption,Math.min(23,906/caption.length),paper,{weight:400})+

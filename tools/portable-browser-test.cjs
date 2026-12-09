@@ -24,6 +24,8 @@ const origin='https://framework.test';
    await page.waitForURL(/#rip$/);
    assert.equal((await page.locator('#pack .wrapper-title').innerText()).replace(/\s+/g,' '),'STORY PACK');
    assert.equal(await page.locator('.rip-heading .eyebrow').textContent(),'Watershed Stories');
+   const face=await page.evaluate(()=>decodeURIComponent(window.pawPrint(JSON.parse(document.querySelector('#story-data').textContent).rows[0],0).split(',').slice(1).join(',')));
+   assert.doesNotMatch(face,/<use[^>]*href="#paw"/);
    await page.locator('#action').click();
    for(let i=0;i<5;i++){
      await page.waitForSelector('.active-card[data-card="'+i+'"]');
