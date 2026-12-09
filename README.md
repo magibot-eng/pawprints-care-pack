@@ -32,6 +32,16 @@ The fictional **Watershed Stories** edition runs without code edits, an AWS acco
 3. **Build and test.** Follow the [charity setup and deploy guide](docs/charity-deploy.md) to provide your campaign config. Build locally and verify that the shop, five-card reveal, story links and CTA show your charity rather than the sample. If an official donation URL is omitted, the donate button is hidden.
 4. **Go from local to AWS.** In your own AWS account, use the same guide to stage an Amplify Gen 3 **preview** with Postgres migrations, Better Auth and the Data API. Import the reviewed edition into that preview; verify signed-in order, reload, collection, and opt-in standings. Production is a separate decision. [Check or roll back a release](docs/preview-release.md).
 
+### Set your campaign’s drop odds
+
+Each pack draws **five independent cards**. Every distinct card in the campaign roster has the same chance in each slot, and the same card can appear more than once. To change how often a finish drops, change how many cards use that finish. No code changes are needed.
+
+1. **Local or guest campaign:** Copy [the example manifest](examples/fictional-campaign.json) and set each card’s `tone`: `rose` gives **Holographic**, `gold` gives **Gold**, and `clay`, `olive` or `blue` gives **Satin**. Rebuild with `PAW_CAMPAIGN_FILE=/path/to/your-campaign.json npm run build`.
+2. **Signed-in Amplify campaign:** Set the finish when reviewing each card in the [operator workflow](backend/operator/README.md): `foil` is **Holographic**, `gold` is **Gold**, and `standard` is **Satin**. Generate the website manifest from the same reviewed archive you use for the preview database, so guest and signed-in packs have the same odds. Editing the website manifest alone does not change signed-in drops.
+3. **Check the numbers before publishing:** A roster with 7 Satin, 2 Gold, and 1 Holographic card gives per-slot odds of **70% / 20% / 10%**. The chance of at least one Holographic in a five-card pack is **about 41%**, not 10%. The general calculation is `p = cards with that finish ÷ total cards`; at least one per pack is `1 − (1 − p)^5`.
+
+The same rules apply to a specific card: its per-slot chance is `1 ÷ total cards`. There is no separate per-card weight or guaranteed rarity slot in the starter. Don’t duplicate source rows to simulate weights: use distinct stories. For changed odds, publish a **new edition** and test with newly issued packs; packs already sealed keep their original draws.
+
 ### Choose a donation setup (optional)
 
 Start with no payment account, link an existing charity checkout (including Fundraise Up), or use the [payment provider guide](docs/payment-providers.md) to set up Pledge or Benevity. The included payment planner validates configuration and prepares the widget or allocation handoff locally. It does not connect accounts, take payments, or verify a real donation.
