@@ -1,0 +1,51 @@
+#creator-view{max-width:1120px;margin:0 auto;padding:clamp(24px,5vw,65px) clamp(16px,4vw,48px);color:#f9e8cf}
+#creator-view h1,.creator-modal h2{font-family:Georgia,serif;font-size:clamp(34px,6vw,64px);font-weight:400;line-height:1.06;margin:5px 0 16px}
+#creator-view h2{font:normal 28px Georgia,serif;margin:0 0 8px}
+#creator-view p,.creator-modal p{margin:7px 0 12px;line-height:1.5}
+#creator-view a,.creator-story-tools a,#follow-panel a{color:#f3c882;text-underline-offset:3px}
+#creator-view a.primary{color:#193128}
+.creator-header .eyebrow{margin-top:22px!important}
+#creator-status{min-height:29px;color:#ffe0aa;font-weight:650;scroll-margin:20px}
+.creator-panel,.creator-card,.creator-bar,#follow-panel{background:linear-gradient(135deg,rgba(44,79,61,.8),rgba(18,42,33,.96));border:1px solid #82734b;border-radius:12px;padding:clamp(12px,3vw,24px);margin:0 0 14px}
+.creator-intro,.creator-catalog-head,.creator-card-head,.creator-card-foot,.creator-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.creator-schedule,.creator-metrics,.creator-card-body{display:grid;gap:14px;grid-template-columns:2fr 1fr 1fr}
+.creator-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.creator-metrics p{grid-column:1/-1;font-size:.82rem}
+.creator-metrics strong{display:block;font:normal 31px Georgia,serif;color:#ffe0aa}
+.creator-card-body{grid-template-columns:1.2fr .8fr}
+.creator-card-body aside{border-left:1px solid #82734b;padding-left:18px;overflow-wrap:anywhere}
+.creator-card-body aside p:not(.eyebrow){font-family:Georgia,serif}
+.creator-file input{font-size:.8rem}
+#creator-view label{display:block;font-size:.88rem;font-weight:600;color:#eee0c4}
+#creator-view label+label{margin-top:7px}
+#creator-view input:not([type=checkbox]),#creator-view textarea,#creator-view select{display:block;width:100%;min-height:36px;margin-top:5px;background:#102c24;color:#f9e8cf;border:1px solid #a09367;padding:7px 9px;border-radius:5px;color-scheme:dark;font:inherit}
+#creator-view textarea{resize:vertical}
+#creator-view button:not(.primary),.creator-story-tools button,#follow-toggle{border:1px solid #ad9264;color:#ffe6b9;background:#18382d;border-radius:6px;padding:9px 12px;font:inherit;cursor:pointer}
+#creator-view button:disabled{opacity:.52;cursor:not-allowed}
+.creator-card-foot{margin-top:12px}
+.creator-catalog-head{margin:16px 0 9px}
+.creator-bar{position:sticky;bottom:0;z-index:2;box-shadow:0 -5px 18px #0a211a65}
+.creator-bar p{margin:3px 0!important}
+.creator-bar>div+div{display:flex;flex-wrap:wrap;gap:8px}
+.creator-updates textarea{max-width:720px}
+.creator-updates button{margin-top:12px}
+.creator-modal{max-height:86vh;width:min(94vw,780px);padding:22px 26px;background:#19382d;color:#f9e8cf;border:1px solid #ba9b60;border-radius:14px}
+.creator-modal::backdrop{background:#06130cbb}
+.creator-modal form{float:right}
+.creator-modal form button{background:none;border:0;color:#f9e8cf;font-size:26px;cursor:pointer}
+.creator-modal h2{font-size:37px}
+.creator-preview-body{display:flex;justify-content:center;align-items:center;gap:8px;min-height:158px;margin:12px 0 16px}
+.creator-preview-body img{min-width:0;max-width:min(21%,130px);width:100%;filter:drop-shadow(0 9px 11px #0008)}
+.creator-preview-body img:only-child{max-width:178px}
+.creator-preview-seal{background:radial-gradient(ellipse at top,#977c49,#324b38 50%,#14291d);display:grid;align-content:center;min-height:154px;width:147px;padding:13px;border:1px solid #be9d62;box-shadow:inset 0 5px #c4a572,inset 0 -5px #c4a572;text-align:center;font-family:Georgia,serif}
+.creator-story-tools{margin-top:12px}
+.creator-story-note{border-left:3px solid #b79959;padding-left:12px}
+#follow-panel{margin-top:12px}
+#follow-panel article+article{border-top:1px solid #82734b;margin-top:10px;padding-top:8px}
+@media(max-width:650px){.creator-schedule,.creator-card-body{grid-template-columns:1fr}.creator-card-body aside{border-left:0;border-top:1px solid #82734b;padding:10px 0 0}.creator-bar{position:static}.creator-modal{padding:16px}}
+
+
+#creator-view .creator-header,#creator-gate,#creator-status,.creator-catalog-head{color:#223a2e}
+#creator-view .creator-header a{color:#60471c}
+#creator-gate{padding:12px 0}
+#creator-view [hidden],.game-menu #creator-link[hidden]{display:none!important}

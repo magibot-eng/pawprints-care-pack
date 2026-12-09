@@ -23,7 +23,7 @@ cat preview-stage.json
 
 The packager uses the committed archive, not the live working tree or private review files. It copies the tested SQL into a real `migrations/` folder, pins each append-only migration's identity and SHA-256, and writes a preview config while preserving frontend build settings. It does not change the main checkout, contact AWS, seed users or create resources. Review the built signed-out HTML; do not use `--prebuilt` for this backend bootstrap because the application needs Amplify's build-time backend URL/key when compiling the account SDK.
 
-The staged migration order is accounts (V1), nine-case sealed packs (V2), five independently sampled slots with replacement (V3), and orders against validated 5–200 case rosters (V4). Existing V1/V2 migration bytes and IDs are unchanged. V3 preserves existing sealed slot outcomes and first-collection provenance. New packs permit repeat appeals; each slot carries an illustrative C$1 share, and repeat cards earn no additional points. No money is collected or allocated by the demo.
+The staged migration order is accounts (V1), nine-case sealed packs (V2), five independently sampled slots with replacement (V3), and orders against validated 5–200 case rosters (V4). V5 adds the [creator workspace](../../docs/creator-workspace.md) and followed updates. Existing V1–V4 migration bytes and IDs are unchanged. V3 preserves existing sealed slot outcomes and first-collection provenance. New packs permit repeat appeals; each slot carries an illustrative C$1 share, and repeat cards earn no additional points. No money is collected or allocated by the demo.
 
 Run the package and duplicate-slot tests locally before review:
 

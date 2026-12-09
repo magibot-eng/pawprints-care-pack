@@ -95,6 +95,7 @@ const expected=[
   ['backend/pack-editions-v2.sql','20261209000000_pawprints_pack_editions_v2.sql','16cedd9c5099c748617d56beb3e45019254711ba1920ab28429d837b84c0b617'],
   ['backend/pack-duplicates-v3.sql','20261209001000_pawprints_pack_duplicates_v3.sql','a9d1a6fb3c072020fc9537faf715f616d6aa32ea71e67733aa0192d41c428a60'],
   ['backend/pack-roster-v4.sql','20261209002000_pawprints_pack_roster_v4.sql','a955109f5172cbcc4a89bb7651c3fff704dba68a714255fb00718b3d684b6ca0'],
+  ['backend/creator-workspace-v5.sql','20261209020000_pawprints_creator_workspace_v5.sql','2d028ae331fe10aeb95bfc3bc00065381185e12dc57350812ab7114330dbd21f'],
 ];
 const migrations=expected.map(([source,migration,wanted])=>{
   const sql=readFileSync(join(out,source));

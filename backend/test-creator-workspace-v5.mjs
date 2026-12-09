@@ -1,0 +1,75 @@
+import {readFile} from 'node:fs/promises';
+import {createHash, randomUUID} from 'node:crypto';
+import assert from 'node:assert/strict';
+const {PGlite}=await import(process.env.PGLITE_MODULE || '@electric-sql/pglite');
+const db=await PGlite.create();
+const q=async(sql,args=[]) => (await db.query(sql,args)).rows;
+async function who(user){
+ await db.exec('reset role');
+ await q("select set_config('request.jwt.claim.sub',$1,false)",[user||'']);
+ await db.exec(user?'set role authenticated':'set role anon');
+}
+const scalar=async(name,params=[]) => (await q('select public.'+name+'('+params.map((_,i)=>'$'+(i+1)).join(',')+') as v',params))[0]?.v;
+const now=Math.floor(Date.now()/60000)*60000-60000, until=now+10*86400000;
+const origin='https://care.community-charity.org';
+const draft={title:'Community Stories',start:new Date(now).toISOString(),end:new Date(until).toISOString(),cards:Array.from({length:6},(_,i)=>({
+ title:'Test story '+i,story:'Reviewed story '+i,url:origin+'/projects/story-'+i,finish:i===1?'gold':i===0?'foil':'standard',approved:i!==5,evidence:'Private evidence excerpt.'
+}))};
+try{
+ await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns text language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')$$; grant usage on schema auth to anon,authenticated;");
+ for(const file of ['campaign-schema.sql','pack-editions-v2.sql','pack-duplicates-v3.sql','pack-roster-v4.sql','creator-workspace-v5.sql'])await db.exec(await readFile(new URL(file,import.meta.url),'utf8'));
+ await q("insert into private.creator_workspace(owner_id,source_origin,charity_name) values ('creator',$1,'Care Team'),('other','https://another.charity.org','Other')",[origin]);
+ await who();
+ await assert.rejects(scalar('creator_workspace_get'),/permission denied/);
+ await who('collector');
+ assert.equal(await scalar('creator_workspace_get'),null);
+ await assert.rejects(scalar('creator_workspace_save',[0,draft]),/Creator access required/);
+ await assert.rejects(q('select * from private.creator_workspace'),/permission denied/);
+ await who('creator');
+ let w=await scalar('creator_workspace_save',[0,{...draft,cards:draft.cards.map(x=>({...x,approved:false}))}]);
+ await assert.rejects(scalar('creator_workspace_publish',[w.revision]),/Approve at least five/);
+ assert.equal((await q("select count(*)::int n from public.campaigns"))[0].n,0);
+ const outside=structuredClone(draft);outside.cards[0].url='https://care.community-charity.org.evil.org/projects/story-0';
+ w=await scalar('creator_workspace_save',[w.revision,outside]);
+ await assert.rejects(scalar('creator_workspace_publish',[w.revision]),/specific story links/);
+ const dup=structuredClone(draft);dup.cards[1].url=draft.cards[0].url+'/';
+ w=await scalar('creator_workspace_save',[w.revision,dup]);await assert.rejects(scalar('creator_workspace_publish',[w.revision]),/must be distinct/);
+ w=await scalar('creator_workspace_save',[w.revision,draft]);assert.equal(w.draft.cards[0].evidence,'Private evidence excerpt.');
+ await assert.rejects(scalar('creator_workspace_save',[w.revision-1,draft]),/Draft changed/);
+ const edition=await scalar('creator_workspace_publish',[w.revision]);
+ await assert.rejects(scalar('creator_workspace_publish',[w.revision]),/Save the current draft/);
+ w=await scalar('creator_workspace_get');assert.equal(w.edition,edition);
+ await assert.rejects(scalar('creator_workspace_publish',[w.revision]),/overlaps/);
+ await who('other');
+ assert.equal((await scalar('creator_workspace_get')).draft,null);
+ await assert.rejects(scalar('creator_story_update',[draft.cards[0].url,'Update']),/not yours/);
+ await who();
+ const rows=await q('select campaign_id,card_id,source_case_id,source_url,finish from public.campaign_cards where campaign_id=$1 order by source_url',[edition]);
+ assert.equal(rows.length,5);
+ assert.equal(rows[0].source_case_id,createHash('sha256').update(draft.cards[0].url).digest('hex').slice(0,14));
+ assert.equal(rows[0].finish,'foil');
+ const card=rows[0].card_id;
+ const before=await scalar('paw_story_card',[edition,card]);
+ assert.equal(before.title,draft.cards[0].title);assert.ok(!Object.hasOwn(before,'evidence'));
+ await assert.rejects(scalar('paw_story_follow',[edition,card,true]),/permission denied/);
+ await who('collector');
+ await q("insert into public.profiles(display_name) values('Story reader')");
+ const order=await scalar('place_demo_pack_order_v2',[edition,1,randomUUID()]);
+ const first=await scalar('reveal_pack_card_v2',[order.sealed_pack_ids[0],1]);
+ assert.equal(await scalar('paw_story_follow',[edition,card,true]),true);
+ assert.equal((await scalar('paw_story_following'))[0].title,before.title);
+ await scalar('paw_story_engage',[edition,card,'view']);await scalar('paw_story_engage',[edition,card,'source']);
+ await who('creator');
+ assert.deepEqual((await scalar('creator_workspace_get')).metrics,{packs:1,stories:1,sources:1});
+ await assert.rejects(scalar('creator_story_update',[draft.cards[0].url,'<strong>not in plain text</strong>']),/short, plain-text/);
+ await scalar('creator_story_update',[draft.cards[0].url,'The project reached its first milestone.']);
+ await who('collector');
+ assert.equal((await scalar('paw_story_following'))[0].update,'The project reached its first milestone.');
+ assert.deepEqual((await scalar('reveal_pack_card_v2',[order.sealed_pack_ids[0],1])).card,first.card);
+ assert.equal((await scalar('paw_story_card',[edition,card])).story,before.story);
+ assert.equal(await scalar('paw_story_follow',[edition,card,false]),false);
+ assert.deepEqual(await scalar('paw_story_following'),[]);
+ await who();
+ assert.equal((await scalar('paw_story_card',[edition,card])).update,'The project reached its first milestone.');
+ console.log('V5 creator: ownership, private evidence, optimistic save, atomic edition publish, frozen reveal, authenticated follow, public update, counters passed.');
+} finally {await db.close();}

@@ -138,7 +138,7 @@
       const candidate=stories[catalogIndex.get(c.source_case_id)];
       const base=origin===originalOrigin&&guestOrigin===origin&&candidate?.url===c.source_url?candidate:null;
       return {
-        id:c.source_case_id,cardId:c.id,serial:c.serial,name:c.pet_name,
+        id:c.source_case_id,cardId:c.id,campaignId:adapter.campaignId,serial:c.serial,name:c.pet_name,
         species:base?.species||'Appeal',need:base?.need||'Approved story',
         photo:base?.photo,isExcerpt:!!base?.photo&&base.isExcerpt,
         story:base?.photo?base.story:c.approved_story||base?.story||'',url:c.source_url,

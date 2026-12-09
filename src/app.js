@@ -102,8 +102,9 @@ function card(s,i,clickable=true,extra=''){
   return `<${tag} class="card printed ${extra} ${s.tone==='rose'?'foil-print':''}" ${attrs}><img draggable="false" alt="${esc(printLabel(s,serial))}" src="${esc(window.pawPrint(s,serial))}"></${tag}>`;
 }
 function storyLink(s){
+  if(s.cardId&&s.campaignId){const link=new URL(location.href);link.search='';link.hash='';link.searchParams.set('edition',s.campaignId);link.searchParams.set('card',s.cardId);return link.href;}
   if(s.cardId||guestOrigin!==originalOrigin)return s.url;
-  if(photoMode||location.protocol==='file:'||/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(location.hostname))return s.url;
+  if(location.protocol==='file:'||/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(location.hostname))return s.url;
   const link=new URL(location.href);link.search='';link.hash='';link.searchParams.set('pet',String(s.id));return link.href;
 }
 const quietMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -185,7 +186,9 @@ function openStory(s,i,origin=null){
   sourceCard?.classList.add('story-origin');
   dialog.showModal();dialog.scrollTop=0;closeStoryButton.focus({preventScroll:true});
   storyMotion(false);
+  void window.pawCreator?.attach(dialog.querySelector('.story-copy'),s);
 }
+window.pawOpenSharedStory=s=>openStory(s,0);
 function inspect(i,origin){const s=visibleStory(i);if(s)openStory(s,i,origin);}
 function openLinkedStory(){
   const id=new URLSearchParams(location.search).get('pet');
@@ -334,6 +337,8 @@ function showRecap(collection){
     if(!collection||count===1)return card(s,i);
     return `<div class="print-slot">${card(s,i)}<small>${count} copies</small></div>`;
   }).join('');
+  $('#follow-toggle').hidden=!collection||!window.pawAccount?.snapshot()?.signedIn;
+  if(!collection){$('#follow-panel').hidden=true;$('#follow-toggle').setAttribute('aria-expanded','false');}
   split.hidden=collection;
   if(!collection)showAllocation(drawRows);
   if(!accountView)window.pawCampaign?.renderProfile(collection);

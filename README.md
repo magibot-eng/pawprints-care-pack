@@ -32,6 +32,10 @@ The fictional **Watershed Stories** edition runs without code edits, an AWS acco
 3. **Build and test.** Follow the [charity setup and deploy guide](docs/charity-deploy.md) to provide your campaign config. Build locally and verify that the shop, five-card reveal, story links and CTA show your charity rather than the sample. If an official donation URL is omitted, the donate button is hidden.
 4. **Go from local to AWS.** In your own AWS account, use the same guide to stage an Amplify Gen 3 **preview** with Postgres migrations, Better Auth and the Data API. Import the reviewed edition into that preview; verify signed-in order, reload, collection, and opt-in standings. Production is a separate decision. [Check or roll back a release](docs/preview-release.md).
 
+### Use the creator workspace
+
+The [creator workspace](docs/creator-workspace.md) lets a provisioned operator review evidence-linked drafts, preview five draws, publish a demo edition, and post source-backed updates to readers who follow a story. It reuses Amplify sign-in and Postgres. Guest branding and photo staging are separate from creator publication.
+
 ### Set your campaign’s drop odds
 
 Each pack draws **five independent cards**. Every distinct card in the campaign roster has the same chance in each slot, and the same card can appear more than once. To change how often a finish drops, change how many cards use that finish. No code changes are needed.

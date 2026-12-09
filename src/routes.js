@@ -1,5 +1,5 @@
 (() => {
-  const q=s=>document.querySelector(s), mode=new Set(['rip','shop','collection','profile','checkout','tray','quantity']);
+  const q=s=>document.querySelector(s), mode=new Set(['rip','shop','collection','profile','checkout','tray','quantity','creator']);
   let current=null, updating=false, lastScore=window.pawCampaign?.getSummary().points||0, awardTimer;
   const shopTargets={tray:'#tray-title',quantity:'#pack-quantity'};
   const resolve=()=>{const tag=location.hash.slice(1).toLowerCase();return mode.has(tag)?tag:'shop';};
@@ -76,7 +76,8 @@
     const old=current;current=route;
     document.body.dataset.screen=route;
     const isRip=route==='rip'||route==='collection';
-    q('#rip-view').hidden=!isRip;q('#shop-view').hidden=route!=='shop';q('#profile-view').hidden=route!=='profile';q('#checkout-view').hidden=route!=='checkout';
+    q('#rip-view').hidden=!isRip;q('#shop-view').hidden=route!=='shop';q('#profile-view').hidden=route!=='profile';q('#checkout-view').hidden=route!=='checkout';q('#creator-view').hidden=route!=='creator';
+    if(route==='creator')window.pawCreator?.show();
     if(route==='checkout')window.pawShop?.renderCheckout();
     if(route==='checkout'&&!q('#order-review').hidden)q('#checkout-heading')?.focus({preventScroll:true});if(route==='shop')window.pawShop?.renderTray();
     document.querySelectorAll('[data-screen]').forEach(el=>el.dataset.screen===route?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));

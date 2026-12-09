@@ -65,8 +65,8 @@ let html=template
  .replaceAll('__CHARITY_NAME__',()=>escape(campaign.charityName))
  .replaceAll('__DONATION_LINK__',()=>campaign.donationUrl?'href="'+escape(campaign.donationUrl)+'"':'hidden')
  .replace('__DATA__',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
- .replace('__STYLE__',()=>['style','shop','account','routes','rip3d'].filter(n=>existsSync('src/'+n+'.css')).map(n=>readFileSync('src/'+n+'.css','utf8')).join('\n'))
- .replace('__APP__',()=>"window.pawCampaignConfig=Object.freeze(JSON.parse(document.querySelector('#story-data').textContent).campaign);\n"+['prints','app','campaign','shop','account','routes'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
+ .replace('__STYLE__',()=>['style','shop','account','routes','creator','rip3d','creator'].filter(n=>existsSync('src/'+n+'.css')).map(n=>readFileSync('src/'+n+'.css','utf8')).join('\n'))
+ .replace('__APP__',()=>"window.pawCampaignConfig=Object.freeze(JSON.parse(document.querySelector('#story-data').textContent).campaign);\n"+['prints','app','campaign','shop','account','routes','creator'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
 mkdirSync(out,{recursive:true});
 if (existsSync('src/rip3d.mjs')) {
   const {build}=await import('esbuild');

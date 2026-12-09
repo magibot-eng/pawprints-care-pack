@@ -17,7 +17,7 @@
   </g>
   <g id="field-corner"><use href="#field-sprig" transform="translate(-12 412) rotate(12) scale(1.28)"/><use href="#field-sprig" transform="translate(-24 416) rotate(57) scale(1.16)"/><use href="#field-sprig" transform="translate(49 434) rotate(76) scale(.92)"/></g>
 </defs></svg>
-<header class="game-header"><a class="logo" href="#shop" aria-label="__BRAND__ home"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor"/><circle cx="20" cy="20" r="15.5" fill="none" stroke="currentColor" stroke-dasharray="1 2"/><g fill="currentColor"><ellipse cx="12" cy="18" rx="2.1" ry="3"/><ellipse cx="17" cy="14" rx="2.2" ry="3.2"/><ellipse cx="23" cy="14" rx="2.2" ry="3.2"/><ellipse cx="28" cy="18" rx="2.1" ry="3"/><path d="M13 25q0-2 4-5 3-4 6 0 4 3 4 5 0 4-5 2h-4q-5 2-5-2Z"/></g></svg>__BRAND__</a><nav class="game-nav" aria-label="Main screens"><a href="#shop" data-screen="shop">Shop</a><a href="#rip" data-screen="rip">Rip</a><button id="binder" type="button">Collection <b id="tally">0</b></button></nav><div class="game-profile"><button id="top-points" type="button" aria-label="Discovery points and standings"><strong>0</strong><span>PTS</span></button><a href="#profile" class="profile-link" aria-label="Profile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>Profile</span></a><details id="menu-popover"><summary aria-label="Settings and menu"><span></span><span></span><span></span></summary><div class="game-menu"><a href="#shop">Pack Shop</a><a href="#rip">Pack Rip</a><a href="#collection">Collection</a><a href="#profile">Profile &amp; standings</a><a data-charity-donation __DONATION_LINK__ target="_blank" rel="noopener noreferrer">Support __CHARITY_NAME__ ↗</a></div></details></div></header>
+<header class="game-header"><a class="logo" href="#shop" aria-label="__BRAND__ home"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor"/><circle cx="20" cy="20" r="15.5" fill="none" stroke="currentColor" stroke-dasharray="1 2"/><g fill="currentColor"><ellipse cx="12" cy="18" rx="2.1" ry="3"/><ellipse cx="17" cy="14" rx="2.2" ry="3.2"/><ellipse cx="23" cy="14" rx="2.2" ry="3.2"/><ellipse cx="28" cy="18" rx="2.1" ry="3"/><path d="M13 25q0-2 4-5 3-4 6 0 4 3 4 5 0 4-5 2h-4q-5 2-5-2Z"/></g></svg>__BRAND__</a><nav class="game-nav" aria-label="Main screens"><a href="#shop" data-screen="shop">Shop</a><a href="#rip" data-screen="rip">Rip</a><button id="binder" type="button">Collection <b id="tally">0</b></button></nav><div class="game-profile"><button id="top-points" type="button" aria-label="Discovery points and standings"><strong>0</strong><span>PTS</span></button><a href="#profile" class="profile-link" aria-label="Profile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>Profile</span></a><details id="menu-popover"><summary aria-label="Settings and menu"><span></span><span></span><span></span></summary><div class="game-menu"><a href="#shop">Pack Shop</a><a href="#rip">Pack Rip</a><a href="#collection">Collection</a><a href="#profile">Profile &amp; standings</a><a href="#creator" id="creator-link" hidden>Creator workspace</a><a data-charity-donation __DONATION_LINK__ target="_blank" rel="noopener noreferrer">Support __CHARITY_NAME__ ↗</a></div></details></div></header>
 <div id="shop-view" class="game-screen" role="main" hidden>
 <div class="landing-layout"><div class="shop-layout">
 <section class="shop-preview" aria-label="__PREVIEW_LABEL__">
@@ -77,8 +77,39 @@
   <p id="rail-status" role="status"></p>
   <div id="rail-items"></div>
 </aside></div>
-<section id="recap" hidden><p class="eyebrow" id="recap-label">__RECAP_LABEL__</p><h2 id="recap-title">Meet the pack</h2><div id="grid" class="grid"></div><div id="campaign-profile"></div>
+<section id="recap" hidden><p class="eyebrow" id="recap-label">__RECAP_LABEL__</p><h2 id="recap-title">Meet the pack</h2><div id="grid" class="grid"></div><button type="button" id="follow-toggle" hidden aria-expanded="false" aria-controls="follow-panel">Followed stories</button><section id="follow-panel" hidden aria-label="Followed story updates"><div id="follow-list"></div></section><div id="campaign-profile"></div>
 <details id="split"><summary>Where this pack would give</summary><div class="split-inner"><p>C$5 split into five C$1 shares. No money was sent in this demo.</p><ul id="amounts"></ul><button id="hide-split">Hide example</button></div></details><p><a class="primary" data-charity-donation __DONATION_LINK__ target="_blank" rel="noopener noreferrer">Support __CHARITY_NAME__</a> <button id="reset">Open another pack</button></p></section>
 </main><section id="profile-view" class="game-screen" hidden><section class="screen-heading"><p class="eyebrow">YOUR FIELD NOTES</p><h1>Profile</h1></section><section id="campaign" aria-label="Limited campaign and profile"></section><section id="paw-account" aria-label="Online account"></section></section>
-<dialog id="inspect" aria-labelledby="pet-name"><button id="close" aria-label="Close story">×</button><div id="detail"></div><button id="back">Back to cards</button></dialog>
+<main id="creator-view" class="game-screen" hidden>
+ <header class="creator-header"><div><a href="#shop">← Pack shop</a><p class="eyebrow">Campaign tools</p><h1>Creator workspace</h1></div></header>
+ <div id="creator-gate"><p>Sign in with your creator account to manage your campaign.</p><a class="primary" href="#profile">Go to sign-in</a></div>
+ <div id="creator-status" role="status" aria-live="polite"></div>
+ <div id="creator-workspace" hidden>
+  <section class="creator-panel creator-intro"><div><h2 id="creator-charity"></h2><p>Story source: <span id="creator-origin"></span></p></div><label class="creator-file">Import evidence draft <input id="creator-file" type="file" accept=".json,application/json"></label></section>
+  <section class="creator-panel creator-schedule" aria-label="Campaign settings">
+   <label>Edition title<input id="creator-title" maxlength="120"></label><label>Starts (UTC)<input id="creator-start" type="datetime-local"></label><label>Ends (UTC)<input id="creator-end" type="datetime-local"></label>
+  </section>
+  <section id="creator-metrics" class="creator-panel creator-metrics" hidden aria-label="Latest edition engagement">
+   <div>Demo packs ordered <strong data-metric="packs">0</strong></div><div>Card story views <strong data-metric="stories">0</strong></div><div>Original story clicks <strong data-metric="sources">0</strong></div>
+   <p>Story views and clicks are approximate, from signed-in sessions.</p>
+  </section>
+  <section class="creator-catalog" aria-labelledby="creator-catalog-title">
+   <div class="creator-catalog-head"><div><h2 id="creator-catalog-title">Review stories</h2><p id="creator-count"></p></div><button id="creator-add" type="button">+ Add a story</button></div>
+   <div id="creator-cards"></div>
+  </section>
+  <div class="creator-bar"><div><span class="eyebrow">Chance per card slot</span><p id="creator-odds"></p></div><div><button id="creator-save" type="button">Save draft</button><button id="creator-preview" type="button">Preview pack</button><button id="creator-publish" class="primary" type="button">Publish demo edition</button></div></div>
+  <section id="creator-updates" class="creator-panel creator-updates" hidden>
+   <h2>Post a story update</h2><p>Followers see the update. Their printed cards stay the same.</p>
+   <label>Story<select id="creator-story-select"></select></label><p id="creator-prior-update"></p>
+   <a id="creator-live-source" target="_blank" rel="noopener noreferrer">Check the original story ↗</a>
+   <div id="creator-new-evidence" hidden><p>New source evidence: <span></span></p><button type="button">Use draft update</button></div>
+   <label>Update<textarea id="creator-update-note" maxlength="900" rows="3"></textarea></label>
+   <label><input id="creator-update-checked" type="checkbox"> I checked the update against the original story</label>
+   <button class="primary" id="creator-update-submit" type="button">Publish story update</button>
+  </section>
+ </div>
+</main>
+<dialog id="creator-pack-preview" class="creator-modal" aria-labelledby="creator-preview-title"><form method="dialog"><button type="submit" aria-label="Close pack preview">×</button></form><p class="eyebrow">Private preview · Nothing is saved</p><h2 id="creator-preview-title">Preview pack</h2><p data-preview-count></p><div class="creator-preview-body"></div><button class="primary" type="button" data-advance>Open preview pack</button></dialog>
+<dialog id="creator-publish-confirm" class="creator-modal" aria-labelledby="creator-publish-title"><form method="dialog"><button type="submit" aria-label="Cancel publication">×</button></form><h2 id="creator-publish-title">Publish this edition?</h2><p>Only approved stories will appear. The scheduled window and card odds are locked after publication. This edition uses demo orders only.</p><button class="primary" type="button" data-confirm>Publish demo edition</button></dialog>
+\n<dialog id="inspect" aria-labelledby="pet-name"><button id="close" aria-label="Close story">×</button><div id="detail"></div><button id="back">Back to cards</button></dialog>
 <footer hidden></footer><script type="application/json" id="story-data">__DATA__</script><script>__APP__</script></body></html>
