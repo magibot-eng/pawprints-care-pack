@@ -339,7 +339,7 @@
     ready=true;error='';
   }
 
-  async function ensureProfile(token,name='Animal friend'){
+  async function ensureProfile(token,name=window.pawCampaignConfig?.portable?'Reader':'Animal friend'){
     if(state.profile)return;
     try{
       await request(token,client.from('profiles').insert({id:userId,display_name:name}));
@@ -594,7 +594,7 @@
   function render(){
     host.hidden=!client;
     if(!client){host.innerHTML='';return;}
-    const heading='<div class="paw-account-header"><div><p class="eyebrow">Pawprints account</p><h2>'+
+    const heading='<div class="paw-account-header"><div><p class="eyebrow">'+(window.pawCampaignConfig?.portable?'Campaign account':'Pawprints account')+'</p><h2>'+
       (userId?'Account collection':'Sign in')+'</h2></div>'+
       (userId?'<button id="paw-signout" type="button">Sign out</button>':'')+'</div>';
     const feedback='<p role="status" class="paw-account-feedback" data-tone="'+(error?'error':'')+'">'+escape(error||notice)+'</p>';
@@ -607,7 +607,7 @@
         (error?button('paw-refresh','Refresh account'):'');
       return;
     }
-    const name=escape(state.profile?.display_name||'Animal friend');
+    const name=escape(state.profile?.display_name||(window.pawCampaignConfig?.portable?'Reader':'Animal friend'));
     const edition=state.edition;
     const selectedCards=state.collection.filter(row=>row.campaign_id===edition?.id);
     const status=edition?(open(edition)?'Orders open':'Orders closed')+' · '+escape(edition.title):'No published account edition yet.';

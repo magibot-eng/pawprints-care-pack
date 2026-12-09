@@ -416,7 +416,7 @@
     heading.style.removeProperty('overflow-wrap');
     heading.replaceChildren(...guestHeading.cloneNode(true).childNodes);
     preview.replaceChildren(...guestPreview.cloneNode(true).childNodes);
-    document.title=external?'Pawprints • '+external:guestTitle;
+    document.title=external?(window.pawCampaignConfig?.portable?window.pawCampaignConfig.charityName:'Pawprints')+' • '+external:guestTitle;
     q('.checkout-product h2').textContent=external||guestCheckout;
     q('#shop-view .shop-preview').setAttribute('aria-label',external?'Sealed pack with a sample edition card':guestArtLabel);
     showSupport();

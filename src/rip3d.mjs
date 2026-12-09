@@ -77,6 +77,8 @@ function start(){
     const im=new Image();if(/^https?:/.test(src))im.crossOrigin='anonymous';
     im.onload=()=>on(im);im.src=src;return im;
   }
+  const portable=!!window.pawCampaignConfig?.portable;
+  const packTitle=wrapper.querySelector('.wrapper-title');
   const petSVG=wrapper.querySelector('svg');
   const petURL=petSVG?'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(petSVG.outerHTML.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"')):null;
   function heroFallback(g,x,y,w,h){
@@ -95,16 +97,21 @@ function start(){
     }
     g.strokeStyle='#e1af607c';g.lineWidth=2;rrect(g,27,31,w-54,h-113,11);g.stroke();
     if(isBack){
-      paw(g,w*.5,h*.43,3.1,hue);line(g,'PAWPRINTS',w*.5,h*.62,36,paper,'Georgia');line(g,'FIVE TRUE ANIMAL STORIES',w*.5,h*.705,14,'#e6cda7');
+      if(portable){
+        if(fig)g.drawImage(fig,w*.35,h*.325,w*.30,h*.22);
+        line(g,'STORY PACK',w*.5,h*.62,36,paper,'Georgia');line(g,'FIVE STORIES',w*.5,h*.705,14,'#e6cda7');
+      }else{
+        paw(g,w*.5,h*.43,3.1,hue);line(g,'PAWPRINTS',w*.5,h*.62,36,paper,'Georgia');line(g,'FIVE TRUE ANIMAL STORIES',w*.5,h*.705,14,'#e6cda7');
+      }
       for(let i=0;i<25;i++){g.fillStyle=i%3?'#c6a76c':'#66543e';g.fillRect(w*.37+i*5,h*.79,1+(i%3),38);}
     }else{
       // Same animal mark, title lockup and caption as the shop wrapper.
       if(fig)g.drawImage(fig,w*.19,h*.058,w*.62,h*.35);
-      else heroFallback(g,w*.19,h*.058,w*.62,h*.35);
+      else if(!portable)heroFallback(g,w*.19,h*.058,w*.62,h*.35);
       const gold=g.createLinearGradient(0,0,w,0);
       for(const [at,col] of [[0,'#c28c40'],[.22,'#ffeec7'],[.5,'#f4c87b'],[.78,'#fff0be'],[1,'#c59347']])gold.addColorStop(at,col);
-      line(g,'THE',w*.5,h*.482,64,gold,'Georgia');
-      line(g,'CARE PACK',w*.5,h*.570,64,gold,'Georgia');
+      line(g,packTitle?.firstChild?.textContent||'THE',w*.5,h*.482,64,gold,'Georgia');
+      line(g,packTitle?.lastChild?.textContent||'CARE PACK',w*.5,h*.570,64,gold,'Georgia');
       const caption=wrapper.querySelector('small')?.textContent.trim()||'FIVE ANIMAL STORIES';
       g.save();g.letterSpacing='2.7px';
       line(g,caption,w*.5,h*.695,19,'#f7e3b4');g.restore();
@@ -117,7 +124,7 @@ function start(){
   }
   const wrapperFront=panelTexture((g,w,h)=>drawWrapper(g,w,h,false));
   const wrapperBack=panelTexture((g,w,h)=>drawWrapper(g,w,h,true));
-  if(petURL)loadImage(petURL,im=>{drawWrapper(wrapperFront.g,wrapperFront.w,wrapperFront.h,false,im);wrapperFront.tex.needsUpdate=true;dirty();});
+  if(petURL)loadImage(petURL,im=>{drawWrapper(wrapperFront.g,wrapperFront.w,wrapperFront.h,false,im);wrapperFront.tex.needsUpdate=true;if(portable){drawWrapper(wrapperBack.g,wrapperBack.w,wrapperBack.h,true,im);wrapperBack.tex.needsUpdate=true;}dirty();});
   const seamArt=panelTexture((g,w,h)=>{
     const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#7e5427');gr.addColorStop(.2,'#f2d387');gr.addColorStop(.51,'#d7a64f');gr.addColorStop(.82,'#ffe0a0');gr.addColorStop(1,'#6c461f');g.fillStyle=gr;g.fillRect(0,0,w,h);
     for(let x=2;x<w;x+=8){g.fillStyle=x%3?'#80542042':'#fff2bc66';g.fillRect(x,1,3,h-3);}

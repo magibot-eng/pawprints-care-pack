@@ -32,7 +32,7 @@
       if (validId(id) && value && typeof value.name === 'string') archive[id] = value;
     }
     return {
-      version: 1, campaignId: CAMPAIGN.id, name: typeof p.name === 'string' ? p.name.slice(0,28) : 'Animal friend',
+      version: 1, campaignId: CAMPAIGN.id, name: typeof p.name === 'string' ? p.name.slice(0,28) : (setup.portable?'Reader':'Animal friend'),
       cards: archive, campaignCards: p.campaignId === CAMPAIGN.id && Array.isArray(p.campaignCards) ? [...new Set(p.campaignCards.filter(validId))] : [],
     };
   }
@@ -119,7 +119,8 @@
     const current=window.pawCurrentStory?.()||sourceRows[0];
     if(!current){flash('Open a pack first to find a story to share.');return;}
     const url=typeof storyLink==='function'?storyLink(current):current.url;
-    const payload={title:`Meet ${current.name} · Pawprints`,text:`I discovered ${current.name}’s care story in Pawprints, from ${setup.charityName}.`,url};
+    const payload=setup.portable?{title:`${current.name} · ${setup.title}`,text:`I found this story from ${setup.charityName} in ${setup.title}.`,url}:
+      {title:`Meet ${current.name} · Pawprints`,text:`I discovered ${current.name}’s care story in Pawprints, from ${setup.charityName}.`,url};
     if(typeof navigator.share==='function'){
       try{await navigator.share(payload);flash('Story shared.');return;}catch(err){if(err?.name==='AbortError')return;}
     }

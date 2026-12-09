@@ -317,7 +317,7 @@ function showRecap(collection){
   (collection?binderHome:ripStage).append(recap);
   recap.hidden=false;
   readCollection();
-  $('#recap-label').textContent=collection?collectionCount()+' collected':practice?'Practice · No cards saved':accountView?.externalTitle||'Field Notes · Series 01';
+  $('#recap-label').textContent=collection?collectionCount()+' collected':practice?(setupCampaign?.portable?setupCampaign.title+' · Practice · No cards saved':'Practice · No cards saved'):accountView?.externalTitle||(setupCampaign?.portable?setupCampaign.title:'Field Notes · Series 01');
   $('#recap-title').textContent=collection?'My collection':'Your five cards';
   $('#reset').textContent=collection&&page>=0&&!finished?'Return to pack':practice?'Practice again':'Open another pack';
   $('#campaign-profile').hidden=!!accountView||(!collection&&practice);

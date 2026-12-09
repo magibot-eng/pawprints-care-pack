@@ -185,11 +185,14 @@
     return value;
   };
 
+  const branding=window.pawCampaignConfig;
+  const backBrand=branding?.portable?branding.charityName:'Pawprints';
+  const backTitle=branding?.portable?branding.title:'THE CARE PACK';
   window.pawBack=print('brass',rect('url(#pool)')+group('translate(0 125)',waves,.44)+
     at(250,294,group('',rosette,.8)+circle(104,ink,metal,2)+ticks(96,96,7)+circle(77,'none',metal,1)+
-      at(0,3,'<use xlink:href="#paw" color="#f5d493"/>',2.5))+
+      at(0,3,branding?.portable?path('M0-14 10 0 0 14 -10 0Z',metal):'<use xlink:href="#paw" color="#f5d493"/>',2.5))+
     group('translate(25 685) rotate(16)',branch,.75)+group('translate(475 685) scale(-1 1) rotate(16)',branch,.75)+
     text(250,87,'FIELD NOTES   /   01',18,metal,{...center,space:3.1})+
-    text(250,527,'Pawprints',79,paper,{...center,serif:true,space:-3})+
-    text(250,566,'THE CARE PACK',18,metal,{...center,space:3.5})+laminate('satin'));
+    text(250,527,backBrand,branding?.portable?Math.min(60,500/backBrand.length):79,paper,{...center,serif:true,space:-3})+
+    text(250,566,backTitle,branding?.portable?Math.min(18,410/backTitle.length):18,metal,{...center,space:3.5})+laminate('satin'));
 })();

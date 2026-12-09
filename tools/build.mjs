@@ -19,7 +19,7 @@ if(override){
   const raw=JSON.parse(readFileSync(override,'utf8'));
   const c=validateCampaign(raw,{donationOrigin:raw.donationUrl?new URL(raw.donationUrl).origin:undefined});
   const {rows,schema,...settings}=c;
-  campaign={...settings,timeZone:'UTC'};
+  campaign={...settings,timeZone:'UTC',portable:true};
   data.rows=rows;
   delete data.checked;
 }
@@ -49,7 +49,18 @@ for(const row of data.rows){
   if(!override&&!row.isExcerpt)row.story=notes[row.id];
 }
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let html=readFileSync('src/template.html','utf8')
+const neutralMark='<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="10" y="6" width="21" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 24 17 19l4 4 5-8 4 4v10H11Z" fill="currentColor"/><circle cx="17" cy="14" r="2" fill="currentColor"/></svg>';
+let template=readFileSync('src/template.html','utf8');
+if(override)template=template.replace(/(<(?:a class="logo"|span class="rip-ghost-wrapper"|div id="pack")[^>]*>.*?)<svg\b.*?<\/svg>/gs,(_,before)=>before+neutralMark);
+let html=template
+ .replaceAll('__BRAND__',()=>escape(override?campaign.charityName:'Pawprints'))
+ .replaceAll('__PREVIEW_LABEL__',()=>escape(override?'Sealed pack and two sample cards':'The sealed Care Pack and two sample cards'))
+ .replaceAll('__PACK_LINE_1__',()=>override?'STORY':'THE')
+ .replaceAll('__PACK_LINE_2__',()=>override?'PACK':'CARE PACK')
+ .replaceAll('__PACK_CAPTION__',()=>override?'FIVE STORIES':'FIVE ANIMAL STORIES')
+ .replaceAll('__RIP_LABEL__',()=>escape(override?campaign.title:'THE CARE PACK / CAMPAIGN 01'))
+ .replaceAll('__RECAP_LABEL__',()=>escape(override?campaign.title:'THE CARE PACK · 01'))
+ .replaceAll('__TRAY_PROMPT__',()=>override?'Choose one from your tray to discover the stories inside.':'Choose one from your tray to meet the animals inside.')
  .replaceAll('__TITLE__',()=>escape(campaign.title))
  .replaceAll('__CHARITY_NAME__',()=>escape(campaign.charityName))
  .replaceAll('__DONATION_LINK__',()=>campaign.donationUrl?'href="'+escape(campaign.donationUrl)+'"':'hidden')

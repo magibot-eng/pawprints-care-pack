@@ -23,7 +23,7 @@ To see where your own name and stories go, try the fictional configuration:
 PAW_CAMPAIGN_FILE=examples/fictional-campaign.json npm run build
 ```
 
-This is a format example only. Its source paths are fictional and its donation link is disabled.
+The fictional **Watershed Stories** edition runs without code edits, an AWS account or a payment provider. Reload the local page and choose **Open a free demo pack** to see the full five-card flow. Its example links are fictional and donations are disabled.
 
 ## Make a campaign for your charity
 

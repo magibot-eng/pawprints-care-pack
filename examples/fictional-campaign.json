@@ -1,54 +1,54 @@
 {
   "schema": "pawprints.campaign.v1",
-  "charityName": "Example Rescue (fictional)",
+  "charityName": "Example Watershed Trust",
   "sourceOrigin": "https://example.org",
   "donationUrl": null,
-  "title": "Example Campaign",
+  "title": "Watershed Stories",
   "startsAt": "2024-02-01T12:00:00Z",
   "endsAt": "2024-02-11T12:00:00Z",
-  "id": "fictional-february-2024",
+  "id": "fictional-watershed-2024",
   "rows": [
     {
       "id": "857fe003921060",
-      "name": "A quiet place to heal",
+      "name": "Willows on the riverbank",
       "species": "Story",
-      "need": "Example care",
+      "need": "Watershed restoration",
       "story": "Fictional test card. Replace this with reviewed text and a real source before staging a charity campaign.",
       "tone": "clay",
       "url": "https://example.org/sample-story/1"
     },
     {
       "id": "39537732907d7f",
-      "name": "The volunteer garden",
+      "name": "A culvert reconnects a creek",
       "species": "Story",
-      "need": "Example care",
+      "need": "Watershed restoration",
       "story": "Fictional test card. Replace this with reviewed text and a real source before staging a charity campaign.",
       "tone": "olive",
       "url": "https://example.org/sample-story/2"
     },
     {
       "id": "13a9060e3f784c",
-      "name": "A new blanket",
+      "name": "Shade over a stream",
       "species": "Story",
-      "need": "Example care",
+      "need": "Watershed restoration",
       "story": "Fictional test card. Replace this with reviewed text and a real source before staging a charity campaign.",
       "tone": "blue",
       "url": "https://example.org/sample-story/3"
     },
     {
       "id": "92b66eab6ecde2",
-      "name": "A safe ride",
+      "name": "Room for the floodplain",
       "species": "Story",
-      "need": "Example care",
+      "need": "Watershed restoration",
       "story": "Fictional test card. Replace this with reviewed text and a real source before staging a charity campaign.",
       "tone": "gold",
       "url": "https://example.org/sample-story/4"
     },
     {
       "id": "404d445fcfb82a",
-      "name": "A fresh bowl",
+      "name": "A wetland takes shape",
       "species": "Story",
-      "need": "Example care",
+      "need": "Watershed restoration",
       "story": "Fictional test card. Replace this with reviewed text and a real source before staging a charity campaign.",
       "tone": "rose",
       "url": "https://example.org/sample-story/5"

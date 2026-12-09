@@ -28,6 +28,10 @@ try{
   assert.equal(roster.rows[0].story,rows[0].story);
   assert.equal(roster.campaign.charityName,'Example Rescue');
   assert.match(html,/real Example Rescue stories/);
+  for(const pattern of [/<title>Example Rescue • Winter Stories/,/aria-label="Example Rescue home"/,
+    /class="wrapper-title">STORY<br>PACK/,/id="recap-label">Winter Stories/,/class="screen-heading rip-heading"><p class="eyebrow">Winter Stories/])
+    assert.match(html,pattern);
+  assert.doesNotMatch(html.split('<script type="application/json"')[0],/Pawprints|The sealed Care Pack|FIVE ANIMAL STORIES|meet the animals/);
   assert.match(html,/data-charity-donation href="https:\/\/donate\.example\.org\/official"/);
   assert.ok(!/<a[^>]+href="https:\/\/bcspca\.donorsupport\.co|__TITLE__/.test(html),'No baked-in sample donation anchor or title placeholder');
   write({...manifest,donationUrl:null});build();
