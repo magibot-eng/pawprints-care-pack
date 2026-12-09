@@ -49,6 +49,11 @@ if(assetsDir){
   });
   mkdirSync(join(out,'hackathon-demo-assets'),{mode:0o700});
   for(const {id,bytes} of images)writeFileSync(join(out,'hackathon-demo-assets',id+'.webp'),bytes,{flag:'wx'});
+  // Amplify also honors .gitignore. Relax the photo staging ignore in
+  // this isolated, authorized upload only; the Git checkout stays clean.
+  const stagedIgnore=join(out,'.gitignore');
+  writeFileSync(stagedIgnore,readFileSync(stagedIgnore,'utf8').split('\n')
+    .filter(line=>line.trim()!=='/hackathon-demo-assets/').join('\n'));
   project.deploy.build='npm run build -- --hackathon-photos';
   photoCount=images.length;
 }
