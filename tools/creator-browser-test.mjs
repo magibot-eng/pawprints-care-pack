@@ -59,6 +59,7 @@ try {
  await other.close();
  const creator=await pageFor('creator',1366,'/#creator');
  await creator.getByRole('heading',{name:'Community Care'}).waitFor();
+ assert.ok((await creator.locator('.creator-intro').boundingBox()).width>850,'Creator should use the whole desktop layout');
  await creator.locator('#creator-file').setInputFiles(evidence(cards));
  assert.equal(await creator.locator('#creator-cards article').count(),5);
  await creator.locator('#creator-start').fill(date(-60000));
