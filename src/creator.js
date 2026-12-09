@@ -59,7 +59,14 @@
   q('#creator-add').disabled=draft.cards.length>=12;
   const updates=q('#creator-updates');
   updates.hidden=!workspace.published_cards?.length;
-  q('#creator-story-select').innerHTML=(workspace.published_cards||[]).map(r=>'<option value="'+esc(r.url)+'">'+esc(r.title)+'</option>').join('');
+  const opts=(workspace.published_cards||[]);
+  const select=q('#creator-story-select'), previous=select.value;
+  const group=(name,earlier)=>{
+   const items=opts.filter(r=>!!r.earlier===earlier);
+   return !items.length?'':'<optgroup label="'+name+'">'+items.map(r=>'<option value="'+esc(r.url)+'">'+esc(r.title)+'</option>').join('')+'</optgroup>';
+  };
+  select.innerHTML=group('Latest edition',false)+group('Earlier stories',true);
+  if(opts.some(r=>r.url===previous))select.value=previous;
   updateLink();
   counts();
  }

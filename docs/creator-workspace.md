@@ -4,7 +4,7 @@ The Charity Pack Framework includes a protected `/#creator` workspace on the sam
 
 ## Enable one creator
 
-1. Deploy the reviewed Amplify preview with migrations V1–V5. Confirm the active backend branch and V5 in the migration list.
+1. Deploy the reviewed Amplify preview with migrations V1–V6. Confirm the active backend branch and V6 in the migration list.
 2. Have the creator use the existing sign-in. Match that verified Better Auth user ID to the charity account out of band. In the intended database only, have the deployment operator add one row to `private.creator_workspace(owner_id, source_origin, charity_name)`. The origin is the specific HTTPS site that will supply stories, not a path, and must be unique in this install. A standard collector cannot grant creator access or read drafts. Do not put real account IDs in Git.
 3. The signed-in creator gets **Creator workspace** in the menu. Enter an edition title and choose a non-overlapping 7–14 day window in UTC. The app currently serves one live edition at a time per deployment.
 
@@ -19,7 +19,7 @@ The Charity Pack Framework includes a protected `/#creator` workspace on the sam
 
 Readers can follow a signed-in card, view **Followed stories** in Collection, or share a published card link with someone who isn't signed in. Shared links open a card directly; they don't disclose who owns it or which other cards they pulled.
 
-A creator can reimport a draft for a story already in the latest edition. The review panel shows the refreshed excerpt and can use its proposed text. Nothing changes until the creator checks the update and publishes it. The current update appears on a returning reader's card and in their followed list without changing the printed story or any previous draw. This version holds the latest update, not a public history or an email notification subscription.
+A creator can reimport a draft for a story already published, including a retired story under **Earlier stories**. The review panel shows the refreshed excerpt and can use its proposed text. Nothing changes until the creator checks the update and publishes it. The current update appears on a returning reader's card and in their followed list without changing the printed story or any previous draw. This version holds the latest update, not a public history or an email notification subscription.
 
 The workspace reports demo packs ordered, card story views, and clicks to the original story. View and click counts are directional, count signed-in interactions only, and are deduplicated per story per browser tab. They are not independently audited unique visitor counts or confirmed donations.
 

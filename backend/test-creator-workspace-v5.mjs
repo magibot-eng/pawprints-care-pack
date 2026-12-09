@@ -17,7 +17,7 @@ const draft={title:'Community Stories',start:new Date(now).toISOString(),end:new
 }))};
 try{
  await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns text language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')$$; grant usage on schema auth to anon,authenticated;");
- for(const file of ['campaign-schema.sql','pack-editions-v2.sql','pack-duplicates-v3.sql','pack-roster-v4.sql','creator-workspace-v5.sql'])await db.exec(await readFile(new URL(file,import.meta.url),'utf8'));
+ for(const file of ['campaign-schema.sql','pack-editions-v2.sql','pack-duplicates-v3.sql','pack-roster-v4.sql','creator-workspace-v5.sql','creator-earlier-stories-v6.sql'])await db.exec(await readFile(new URL(file,import.meta.url),'utf8'));
  await q("insert into private.creator_workspace(owner_id,source_origin,charity_name) values ('creator',$1,'Care Team'),('other','https://another.charity.org','Other')",[origin]);
  await who();
  await assert.rejects(scalar('creator_workspace_get'),/permission denied/);
@@ -62,6 +62,18 @@ try{
  await who('creator');
  assert.deepEqual((await scalar('creator_workspace_get')).metrics,{packs:1,stories:1,sources:1});
  await assert.rejects(scalar('creator_story_update',[draft.cards[0].url,'<strong>not in plain text</strong>']),/short, plain-text/);
+ const next=structuredClone(draft);
+ next.title='Second edition';
+ next.start=new Date(until).toISOString();next.end=new Date(until+8*86400000).toISOString();
+ next.cards[0].retired=true;next.cards[5].approved=true;
+ w=await scalar('creator_workspace_get');
+ w=await scalar('creator_workspace_save',[w.revision,next]);
+ const nextEdition=await scalar('creator_workspace_publish',[w.revision]);
+ w=await scalar('creator_workspace_get');
+ assert.equal(w.edition,nextEdition);
+ assert.deepEqual(w.published_cards.filter(x=>x.earlier).map(x=>x.url),[draft.cards[0].url]);
+ assert.equal(w.published_cards.length,6);
+ assert.equal((await q('select count(*)::int n from public.campaign_cards where campaign_id=$1 and source_url=$2',[nextEdition,draft.cards[0].url]))[0].n,0);
  await scalar('creator_story_update',[draft.cards[0].url,'The project reached its first milestone.']);
  await who('collector');
  assert.equal((await scalar('paw_story_following'))[0].update,'The project reached its first milestone.');

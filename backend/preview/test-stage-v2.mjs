@@ -11,7 +11,7 @@ const { PGlite } = await import(process.env.PGLITE_MODULE || '@electric-sql/pgli
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const tmp=await mkdtemp(join(tmpdir(),'paw-v2-stage-QA-')), repo=join(tmp,'reviewed-repo'), out=join(tmp,'stage');
 const files=['.gitignore','.amplifyignore','amplify.jsonc','backend/preview/stage.mjs','backend/preview/auth-template.json','tools/campaign-validate.mjs','backend/campaign-schema.sql',
-  'backend/pack-editions-v2.sql','backend/pack-duplicates-v3.sql','backend/pack-roster-v4.sql','backend/creator-workspace-v5.sql','backend/make-pack-edition-v2-seed.mjs','data/care-pack-edition.json'];
+  'backend/pack-editions-v2.sql','backend/pack-duplicates-v3.sql','backend/pack-roster-v4.sql','backend/creator-workspace-v5.sql','backend/creator-earlier-stories-v6.sql','backend/make-pack-edition-v2-seed.mjs','data/care-pack-edition.json'];
 const git=(...args)=>execFileSync('git',args,{cwd:repo,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 const safeOrigin='https://preview-fixture--pawprints-aws.amplify.app/';
 const stage=(dest,origin=safeOrigin,...options)=>JSON.parse(execFileSync(process.execPath,['backend/preview/stage.mjs','HEAD',dest,origin,...options],{
@@ -44,14 +44,16 @@ try {
     '20261209000000_pawprints_pack_editions_v2.sql',
     '20261209001000_pawprints_pack_duplicates_v3.sql',
     '20261209002000_pawprints_pack_roster_v4.sql',
-    '20261209020000_pawprints_creator_workspace_v5.sql'
+    '20261209020000_pawprints_creator_workspace_v5.sql',
+    '20261209021000_pawprints_creator_earlier_stories_v6.sql'
   ]);
   assert.deepEqual(info.migrations.map(x=>x.sha),[
     '859d8ff3451e1c8db41ab84893b8150b1044f1cffab3910c181ea15f754d1512',
     '16cedd9c5099c748617d56beb3e45019254711ba1920ab28429d837b84c0b617',
     'a9d1a6fb3c072020fc9537faf715f616d6aa32ea71e67733aa0192d41c428a60',
     'a955109f5172cbcc4a89bb7651c3fff704dba68a714255fb00718b3d684b6ca0',
-    '2d028ae331fe10aeb95bfc3bc00065381185e12dc57350812ab7114330dbd21f'
+    '2d028ae331fe10aeb95bfc3bc00065381185e12dc57350812ab7114330dbd21f',
+    '819a63d9f38c95985622039f7cb749e26975a91491075fe59f080119080e90d9'
   ]);
   const file=join(tmp,'approved.json'), url='https://preview-abcd--another-care-pack.amplify.app/';
   const sample={schema:'pawprints.campaign.v1',charityName:'Example Care',sourceOrigin:'https://care.example.org',
@@ -127,7 +129,7 @@ try {
   assert.equal((await db.query('select count(*)::int as count from campaign_cards')).rows[0].count,9);
   const [slotSchema]=(await db.query("select is_nullable from information_schema.columns where table_schema='public' and table_name='collection_cards_v2' and column_name='first_pack_position'")).rows;
   assert.equal(slotSchema.is_nullable,'NO');
-  console.log('V1–V5 stage/seed passed: append-only checksums, reviewed Git bytes, sibling and preview safety, ordered SQL apply, dated nine-case photo-free seed, clone name/origin validation, neutral catalog and donation boundaries, deterministic duplicate refusal.');
+  console.log('V1–V6 stage/seed passed: append-only checksums, reviewed Git bytes, sibling and preview safety, ordered SQL apply, dated nine-case photo-free seed, clone name/origin validation, neutral catalog and donation boundaries, deterministic duplicate refusal.');
 } finally {
   await db?.close();
   await rm(tmp,{recursive:true,force:true});
