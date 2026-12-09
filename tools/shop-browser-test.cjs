@@ -345,11 +345,12 @@ async function orderAndResume(p) {
   await p.waitForSelector('.active-card');
   assert.deepEqual(await summary(p), {points:0, cardCount:1, sealed:1});
   await p.goBack();
-  const other = p.locator('.tray-pack').last();
-  if (await other.isEnabled()) await other.click();
-  assert.equal(await p.evaluate(()=>document.activeElement.id),'resume-pack');
+  await p.locator('.tray-pack').last().click();
+  await staged(p,1,2);
   await p.reload();
-  await p.click('#resume-pack');
+  await staged(p,1,2);
+  await p.goto(entry+'#shop');
+  await p.getByRole('button',{name:'Resume pack 1',exact:true}).click();
   await p.waitForSelector('.active-card');
   assert.deepEqual(await summary(p), {points:0, cardCount:1, sealed:1});
   await p.click('#action');

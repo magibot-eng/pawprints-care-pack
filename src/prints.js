@@ -111,26 +111,62 @@
       group('translate(0 1.5)',path(outline,'none','#1b1009',2.5),.8)+path(outline,'none',metal,1.3)+
       at(13,13,corner)+group('translate(487 13) scale(-1 1)',corner)+group('translate(13 687) scale(1 -1)',corner)+group('translate(487 687) scale(-1 -1)',corner);
   }
-  function print(kind,body){
+  // The finish remains legible in still thumbnails and reduced motion.
+  // Keep the bevel inside the existing 13-unit margin, clear of the portrait.
+  function foilRim(kind){
+    if(kind==='satin')return '';
+    const holo=kind==='iridescent';
+    const colors=holo
+      ? [[0,'#7160ef'],[.14,'#1ce6de'],[.23,'#acfff5'],[.26,'#26ddff'],
+         [.42,'#7459f7'],[.53,'#cd88ff'],[.64,'#805bff'],[.8,'#16f1df'],
+         [.89,'#b5faff'],[1,'#8162ff']]
+      : [[0,'#995310'],[.12,'#ffc43b'],[.24,'#ffe58a'],[.265,'#fff9ca'],
+         [.29,'#ffce42'],[.46,'#c47b0c'],[.57,'#ffbf1d'],[.72,'#ffe378'],
+         [.755,'#fff2ad'],[.79,'#f8b420'],[1,'#b06910']];
+    const rim=(inset,r,color,width)=>`<rect x="${inset}" y="${inset}" width="${500-2*inset}" height="${700-2*inset}" rx="${r}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+    return '<defs>'+linear('finish-rim',colors,'x2=".65" y2="1"')+'</defs>'+
+      rim(6.5,12.5,holo?'#281d59':'#653704',13)+
+      rim(6,13,'url(#finish-rim)',10)+
+      rim(2,17,holo?'#b2fffa':'#fff1a1',1)+
+      rim(10,9,holo?'#5348ad':'#92530d',1);
+  }
+  function print(kind,body,trim=''){
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1400" viewBox="0 0 500 700" data-edition="${edition}" data-finish="${kind}">`+
-      definitions(kind)+'<g clip-path="url(#sheet)">'+body+frame(kind)+'</g></svg>';
+      definitions(kind)+'<g clip-path="url(#sheet)">'+body+frame(kind)+trim+'</g></svg>';
     return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   }
   window.pawPrintFinish=story=>story?.tone==='rose'?'holo':story?.tone==='gold'?'gold':'satin';
+  // IDs are local to their publisher. A matching number alone must never
+  // select a BC SPCA caption, paired-photo crop or credit in another edition.
+  function sourceHost(url){
+    try{
+      const u=new URL(url);
+      return u.protocol==='https:'&&!u.username&&!u.password?u.hostname:'';
+    }catch{return '';}
+  }
+  const shorten=(value,n)=>Array.from(value).length>n?Array.from(value).slice(0,n-1).join('')+'…':value;
   window.pawPrint=(s,i)=>{
-    const id=String(s.id),entry=cases.get(id),kind=({satin:'satin',gold:'brass',holo:'iridescent'})[window.pawPrintFinish(s)];
-    const photo=typeof s.photo==='string'&&/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(s.photo)?s.photo:'';
-    const key=JSON.stringify([id,i,s.name,s.species,s.need,kind,photo]);
-    if(cache.has(key))return cache.get(key);
-    const species=String(entry?.species||s.species||'Animal').toUpperCase();
-    const caption=photo&&id==='1606'?'One of Dorthea’s five newborn kittens':entry?.caption||String(s.need||'Animal care');
-    const name=String(s.name||'Animal story'),serial=String(i+1).padStart(3,'0');
+    const id=String(s.id),kind=({satin:'satin',gold:'brass',holo:'iridescent'})[window.pawPrintFinish(s)];
+    const native=!s.accountSource&&s.url==='https://medical.spca.bc.ca/animal/'+id+'/';
+    const entry=native?cases.get(id):undefined;
+    const serial=String(s.serial??(i+1)).padStart(3,'0');
+    // Compare the immutable string directly. Serializing and revalidating
+    // a base64 photograph on every lookup was more costly than the lookup.
+    const candidate=entry&&typeof s.photo==='string'?s.photo:'';
+    const key=JSON.stringify([id,serial,s.name,s.species,s.need,kind,s.url,native]);
+    const cached=cache.get(key);
+    if(cached&&cached.photo===candidate)return cached.value;
+    const photo=/^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(candidate)?candidate:'';
+    const species=shorten(String(entry?.species||s.species||'Animal').toUpperCase(),16);
+    const caption=native?(photo&&id==='1606'?'One of Dorthea’s five newborn kittens':entry?.caption||String(s.need||'Animal care')):
+      sourceHost(s.url)||'Source appeal';
+    const name=shorten(String(s.name||'Animal story'),34);
     const size=Math.min(68,905/name.length);
     const marks=kind==='satin'?1:kind==='brass'?2:3;
     const label=kind==='iridescent'?'HOLO FOIL':kind==='brass'?'GOLD FOIL':'SATIN';
     const title=color=>text(35,513,name,size,color,{serif:true,space:-1.5});
     const tagWidth=Math.max(102,39+species.length*12);
-    const body=rect(ink)+(photo?portrait(photo,entry):sourcePanel(id,entry?.tint||'#214a3e'))+
+    const body=rect(ink)+(photo?portrait(photo,entry):sourcePanel(native?id:serial,entry?.tint||'#214a3e'))+
       rect('url(#shade)')+laminate(kind)+
       at(53,53,seal)+group('translate('+(466-tagWidth)+' 34)',path('M0 0H'+tagWidth+'V33H12L0 21Z',ink,metal,1.3)+
         text(tagWidth/2+2,23,species,16,paper,{...center,space:1.7}))+
@@ -138,13 +174,15 @@
       text(36,552,caption,Math.min(23,906/caption.length),paper,{weight:400})+
       path('M33 580H225L234 586H266L275 580H467','none',metal,1.4)+
       at(250,584,path('M0-9 7 0 0 9-7 0Z',metal))+glint(250,584,.42)+
-      text(36,617,'BC SPCA APPEAL',15,'#e4cf9f',{space:1.65})+
-      text(36,657,id,31,paper,{serif:true})+
+      text(36,617,native?'BC SPCA APPEAL':'SOURCE ID',15,'#e4cf9f',{space:1.65})+
+      text(36,657,id,native?31:Math.min(26,205/id.length),paper,{serif:true})+
       text(250,617,label,15,metal,{...center,space:1.55})+
       at(250,647,many(marks,j=>at((j-(marks-1)/2)*19,0,path('M0-9 6 0 0 9-6 0Z',metal))))+
       text(464,617,'FIELD NOTES',15,'#e4cf9f',{...end,space:1.65})+
-      text(464,657,'01   /   '+serial,22,paper,{...end,space:1.1});
-    const value=print(kind,body);cache.set(key,value);return value;
+      text(464,657,(native?'01   /   ':'No. ')+serial,22,paper,{...end,space:1.1});
+    const value=print(kind,body,foilRim(kind));
+    cache.set(key,{photo:candidate,value});
+    return value;
   };
 
   window.pawBack=print('brass',rect('url(#pool)')+group('translate(0 125)',waves,.44)+

@@ -339,6 +339,104 @@ function start(){
       }
     }
   }
+  // Trace the centre of the 10-unit pressed band. Project each sample after
+  // the card turns so both the light and its trailing streak stay on the rim.
+  const band=rounded(cardW*.976,cardH*(688/700),4).getSpacedPoints(384);
+  const prism=[0x21ffdb,0x17d5ff,0x5080ff,0x994aff,0xff49ce,0xffb950,0xfff587];
+  const tracer=new T.Vector3(),tailPoint=new T.Vector3();
+  function bandPoint(out,phase){
+    const f=((phase%1)+1)%1*384,i=Math.floor(f),a=band[i],b=band[i+1];
+    out.set(lerp(a.x,b.x,f-i),lerp(a.y,b.y,f-i),2.8).applyMatrix4(current.base.matrixWorld);
+    // Work in projected pixels. Broad light is placed behind the opaque
+    // print, even during the turn when one side is closer to the camera.
+    const scale=cameraZ/(cameraZ-out.z);
+    out.x*=scale;out.y*=scale;
+    return out;
+  }
+  function behind(x,y,size,width,height,color,alpha,angle=0){
+    const z=-size*.85,k=(cameraZ-z)/cameraZ;
+    shine(x*k,y*k,z,width*k,height*k,color,alpha,angle);
+  }
+  function rareChase(t,size,holo,offset,direction){
+    if(t<0||t>=1)return;
+    const energy=smooth(t/.065)*(1-smooth((t-.69)/.31));
+    const head=offset+direction*t,steps=holo?15:22;
+    // A long amber comet travels in one direction. The two shorter holo
+    // trails counter-rotate, each leaving a changing spectrum in its wake.
+    const step=direction*.009;
+    for(let i=0;i<steps;i++){
+      const u=i/steps,phase=head-i*step;
+      const p=bandPoint(tracer,phase),q=bandPoint(tailPoint,phase-step);
+      const x=p.x,y=p.y,angle=Math.atan2(y-q.y,x-q.x);
+      const color=holo?prism[Math.floor((offset+t+u*.62)*prism.length)%prism.length]:
+        i<3?0xfff194:i<9?0xffbb17:0xff6304;
+      const a=energy*(1-u)**1.35;
+      const k=(cameraZ-p.z)/cameraZ;
+      const length=Math.hypot(x-q.x,y-q.y);
+      shine((x+q.x)*.5*k,(y+q.y)*.5*k,p.z,Math.max(3,length*4)*k,size*.036*k,color,a,angle);
+      if(i%4===0)behind(x,y,size,size*.36,size*.31,color,.95*a);
+      if(!i){
+        const hot=holo?color:0xff9800;
+        behind(x,y,size,size*.76,size*.54,hot,energy);
+        behind(x,y,size,size*.76,7,hot,energy);
+        shine(x*k,y*k,p.z+1,size*.14*k,size*.14*k,hot,energy);
+        shine(x*k,y*k,p.z+2,size*.32*k,4*k,0xfffbd7,energy);
+        shine(x*k,y*k,p.z+2,4*k,size*.19*k,0xffffff,energy);
+      }
+    }
+  }
+  function rareLight(x,y,size,t,edge,flash,holo){
+    if(edge>0){
+      // Twin spectral fans separate at the bevel. Gold stays a single
+      // concentrated amber reflection along the blade.
+      if(holo){
+        for(const side of [-1,1]){
+          const color=side<0?0x04ffcf:0xb13aff;
+          behind(x+side*size*.29,y+side*size*.09,size,size*1.22,size*.68,color,edge,.25);
+          behind(x+side*size*.31,y+side*size*.09,size,size*1.05,8,color,edge,.28);
+          behind(x+side*size*.19,y-side*size*.09,size,size*.77,5,side<0?0x38aaff:0xff4cc9,.84*edge,-.43);
+        }
+      }else{
+        behind(x,y,size,size*.31,size*2.22,0xff8600,edge);
+        behind(x,y+size*.21,size,size*1.52,size*.23,0xffad08,edge,-.21);
+        behind(x,y+size*.21,size,size*1.44,5,0xffef98,edge,-.21);
+      }
+    }
+    if(t<0)return;
+    if(!holo){
+      // Hot pool behind the upper corner sweeps into the clockwise chase.
+      behind(x-size*.43,y+size*.53,size,size*.97,size*.87,0xffa310,flash);
+      behind(x-size*.43,y+size*.53,size,size*1.35,7,0xffd44a,flash,-.13);
+      behind(x+size*.46,y-size*.29,size,size*.62,size*1.18,0xff8b00,.84*flash);
+      rareChase(t/510,size,false,.99,-1);
+      burst(x,y,size,t,finishes.gold);
+      return;
+    }
+    for(const side of [-1,1]){
+      const color=side<0?0x09ffcd:0xad38ff;
+      const px=x+side*size*.49,py=y+side*size*(.29-.43*smooth(t/460));
+      behind(px,py,size,size*.72,size*1.48,color,flash);
+      behind(px,py,size,size*.97,size*.25,color,flash,.21);
+      behind(px,py,size,size*1.16,6,side<0?0x84ffff:0xff82f4,flash,.21);
+      behind(px,py-side*size*.39,size,size*.76,size*.81,side<0?0x247cff:0xff3596,flash*.82);
+    }
+    rareChase(t/510,size,true,.1,1);
+    rareChase(t/510,size,true,.6,-1);
+    // Use the existing instanced flake budget. Emit from the four physical
+    // edges, with the short end of each streak pointing back at the print.
+    for(let i=0;i<60;i++){
+      const u=hash(i),v=hash(i+91),age=(t-60*v)/(340+120*u);
+      if(age<0||age>1)continue;
+      const side=i%4,dx=side===0?-1:side===1?1:(u-.5)*1.45;
+      const dy=side===2?1:side===3?-1:(u-.5)*1.8;
+      const travel=(.08+.31*v)*(1-Math.exp(-3.5*age));
+      const px=x+size*dx*(.5+travel),py=y+size*(dy*(.7+travel)-.12*age*age);
+      const color=prism[(i+Math.floor(age*3))%prism.length];
+      const a=1-smooth(age),z=-24-48*v,k=(cameraZ-z)/cameraZ;
+      fleck(px*k,py*k,z,size*(.0025+.003*u),1+7*a,Math.atan2(dy,dx),i+age*4,color,a);
+      if(i%5===0)behind(px,py,size,26,26,color,.86*a);
+    }
+  }
   function cardLight(rect,finish,age,first){
     current.base.updateWorldMatrix(true,false);
     const {x,y}=current.base.position,size=rect.offsetW;
@@ -364,14 +462,14 @@ function start(){
           i%3?finish.rim:finish.core,edge*(.5+.5*k));
       }
     }
+    if(finish!==finishes.standard){
+      rareLight(x,y,size,t,edge,flash,finish===finishes.foil);
+      return;
+    }
     if(t<0)return;
     shine(x,y,-35,size*2.15,size*2.55,finish.rim,.46*flash);
     shine(x-size*.39,y+size*.42,-27,size*.81,size*.8,finish.accent,.66*flash);
     shine(x+size*.43,y-size*.37,-28,size*.88,size*.94,finish.rim,.78*flash);
-    if(finish!==finishes.standard){
-      shine(x,y-size*.18,-24,size*2.65,6,finish.accent,.75*flash);
-      chase((t-40)/475,size,finish,.88,.5);
-    }
     burst(x,y,size,t,finish);
     chase(t/510,size,finish,finish.power);
   }
@@ -413,7 +511,7 @@ function start(){
   const foilMask=panelTexture((g,w,h)=>{
     g.fillStyle='black';g.fillRect(0,0,w,h);
     // Only the pressed rim and the narrow rule catch the moving light.
-    g.strokeStyle='white';g.lineWidth=4;rrect(g,4,4,w-8,h-8,16);g.stroke();
+    g.strokeStyle='white';g.lineWidth=10;rrect(g,6,6,w-12,h-12,12);g.stroke();
     g.fillStyle='white';g.fillRect(33,579,192,2);g.fillRect(275,579,192,2);
   },500,700).tex;foilMask.colorSpace=T.NoColorSpace;
   const foilGlint=lit(null,{color:0xeedccd,roughness:.25,metalness:.79,clearcoat:.92,
@@ -488,8 +586,12 @@ function start(){
   const lerp=(a,b,x)=>a+(b-a)*x;
   const ease=x=>1-Math.pow(1-clamp(x,0,1),3);
   const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
+  const recap=document.querySelector('#recap');
+  // The spread replaces the canvas on the table. Moving or hiding it wakes
+  // the stage observer. Always let a pending DOM-to-WebGL handoff paint.
+  const covered=()=>recap?.parentElement===stage&&!recap.hidden&&!stage.hasAttribute('data-awaiting-pack');
   function dirty(){
-    if(!stopped&&visible&&!raf)raf=requestAnimationFrame(draw);
+    if(!stopped&&visible&&!raf&&!covered())raf=requestAnimationFrame(draw);
   }
   const ro=new ResizeObserver(dirty);ro.observe(stage);
   const mutation=new MutationObserver(dirty);mutation.observe(stage,{subtree:true,attributes:true,attributeFilter:['class','style','hidden','data-card'],childList:true});
@@ -542,6 +644,11 @@ function start(){
     c.needsUpdate=p.needsUpdate=true;
   }
   function peelFoil(mesh,progress,dx,dy) {
+    // A rigid hover changes the world transform, not the local crimp mesh.
+    // Restore its flat geometry once after a cancelled peel or a new pack.
+    // The caller resets the trace and tip before each frame.
+    if(!progress&&mesh.userData.flat)return;
+    mesh.userData.flat=!progress;
     const p=mesh.geometry.attributes.position,O=mesh.userData.origin;
     const cut=1-progress;
     for(let i=0;i<p.count;i++){
@@ -569,10 +676,10 @@ function start(){
     }
   }
   function draw(now){
-    raf=0;if(stopped||!visible||pending)return;
+    raf=0;if(stopped||!visible||pending||covered())return;
     try{
       const width=stage.clientWidth,height=stage.clientHeight;
-      if(width<4||height<4){dirty();return;}
+      if(width<4||height<4)return; // ResizeObserver wakes the next visible layout.
       if(w!==width||h!==height){
         w=width;h=height;
         renderer.setPixelRatio(Math.min(1.7,window.devicePixelRatio||1));
@@ -801,7 +908,12 @@ function start(){
       }
       renderer.render(scene,camera);
       projectSeam();
-      canvas.dataset.state=state;canvas.dataset.story=index<0?'':String(index);canvas.dataset.peel=state==='sealed'?peelProgress.toFixed(3):'0';
+      // Even a sealed-to-sealed state write acknowledges a fresh paint to
+      // showSealedImmediately(). The other two attributes are diagnostics.
+      canvas.dataset.state=state;
+      const story=index<0?'':String(index),peel=state==='sealed'?peelProgress.toFixed(3):'0';
+      if(canvas.dataset.story!==story)canvas.dataset.story=story;
+      if(canvas.dataset.peel!==peel)canvas.dataset.peel=peel;
       if(!secure){secure=true;window.pawRip3d=hitAPI;stage.dataset.rip3d='ready';window.dispatchEvent(new CustomEvent('paw:rip3d-ready'));}
       // Pause entirely when no actors are in view. Mutation/hover/resizing wakes it.
       const settleTail=Math.abs(targetX-pointerX)+Math.abs(targetY-pointerY)>.008;

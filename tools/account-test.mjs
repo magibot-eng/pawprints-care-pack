@@ -5,7 +5,7 @@ const host={innerHTML:'',querySelector(){return null}};
 const bridges=[],events=[];
 const window={__PAW_ACCOUNT_TEST__:true,pawShop:{setCloud:value=>bridges.push(value)},dispatchEvent:e=>events.push(e.type)};
 vm.runInNewContext(readFileSync(new URL('../src/account.js',import.meta.url),'utf8'),{
-  window,document:{querySelector:()=>host},Date,queueMicrotask,CustomEvent:class{constructor(type){this.type=type;}}
+  window,document:{querySelector:()=>host},Date,URL,crypto,TextEncoder,queueMicrotask,CustomEvent:class{constructor(type){this.type=type;}}
 });
 const api=window.pawAccount;
 assert.equal(host.hidden,true);
@@ -15,7 +15,7 @@ assert.equal(await api.connect({}),false);
 await assert.rejects(api.readRevealed('guest'));
 const {validateOrder,validateReveal}=api.test;
 const id=n=>'00000000-0000-8000-a000-'+String(n).padStart(12,'0');
-const edition={id:id(1),pack_api_version:2,title:'Winter',starts_at:'2020-01-01',ends_at:'2099-01-01'};
+const edition={id:id(1),published:true,source_origin:'https://medical.spca.bc.ca',pack_api_version:2,title:'Winter',starts_at:'2020-01-01',ends_at:'2099-01-01'};
 const pack=id(2),orderId=id(3),requestId=id(4);
 const order={order_id:orderId,campaign_id:edition.id,quantity:1,demo_total_cents:500,sealed_pack_ids:[pack]};
 const card={id:id(5),source_case_id:'1613',source_url:'https://medical.spca.bc.ca/animal/1613/',pet_name:'Figaro',approved_story:'Care',finish:'gold',position:1};
@@ -44,6 +44,14 @@ const tableData={
   campaign_cards:[{...card,campaign_id:id(8),card_id:id(9),pet_name:'Historical & private'},
     {...card,campaign_id:edition.id,card_id:card.id}]
 };
+function addCatalog(edition,offset){
+  for(let n=1;n<=5;n++){
+    const source=String(2000+offset+n);
+    tableData.campaign_cards.push({...card,campaign_id:edition.id,card_id:id(offset+n),
+      source_case_id:source,source_url:'https://medical.spca.bc.ca/animal/'+source+'/'});
+  }
+}
+addCatalog(edition,100);
 const backend={
   auth:{getSession:async()=>({data:{session:session()}}),signOut:async()=>{user=null;return {error:null};},
     $store:{subscribe:fn=>{listener=fn;return ()=>{listener=null;};}}},
@@ -57,8 +65,8 @@ const backend={
         if(table==='campaigns'&&failRead)return {error:{code:'NETWORK'}};
         if(!['campaigns','campaign_cards','campaign_standings','profiles'].includes(table))assert.equal(filters.owner_id,user);
         let rows=tableData[table];
-        if(user!=='reader-a'&&table!=='campaigns')rows=[];
-        if(table==='campaign_cards')rows=rows.filter(row=>row.campaign_id===filters.campaign_id&&filters.card_id.includes(row.card_id));
+        if(user!=='reader-a'&&!['campaigns','campaign_cards'].includes(table))rows=[];
+        if(table==='campaign_cards')rows=rows.filter(row=>row.campaign_id===filters.campaign_id&&(!filters.card_id||filters.card_id.includes(row.card_id)));
         if(filters.range)rows=rows.slice(filters.range[0],filters.range[1]+1);
         return {data:structuredClone(filters.single?rows[0]||null:rows)};
       }).then(ok,bad);}
@@ -101,7 +109,7 @@ failRead=true;await assert.rejects(api.refresh());assert.match(host.innerHTML,/R
 failRead=false;await api.refresh();assert.equal(api.snapshot().error,'');
 // An older V2 edition remains available for held packs without enabling new orders.
 const earlier={...edition,id:id(11),title:'Earlier',starts_at:'2018-01-01',ends_at:'2018-02-01'};
-tableData.campaigns.push(earlier);
+tableData.campaigns.push(earlier);addCatalog(earlier,200);
 tableData.pack_orders_v2.push({id:id(12),campaign_id:earlier.id,request_id:id(13),quantity:1,demo_total_cents:500});
 tableData.sealed_packs_v2.push({id:id(14),order_id:id(12),campaign_id:earlier.id,order_position:1,revealed_count:0});
 await api.refresh();

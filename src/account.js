@@ -31,12 +31,92 @@
     }
     return result.data;
   }
-  function cardFields(row){
+  const spca='https://medical.spca.bc.ca';
+  const catalogs=new Map();
+  const unsafeCatalog=()=>local('INVALID_CATALOG','This edition could not be verified. Refresh your account or choose another edition.');
+  const approved=ok=>{if(!ok)throw unsafeCatalog();};
+  function editorial(value,max){
+    approved(typeof value==='string'&&value.trim()&&Array.from(value).length<=max&&
+      !/[\p{Cf}\p{Cs}\p{Cc}]/u.test(value.replace(/[\n\r\t]/g,''))&&
+      !/[<>]|https?:\/\/|\b(?:www\.|donate\s+now|tax\s+receipt|guaranteed\s+(?:funding|donation))\b|[$€£¥]\s*\d/i.test(value));
+    return value;
+  }
+  function source(value,origin){
+    // Match the offline importer's canonical, specific HTTPS story links.
+    approved(typeof value==='string'&&value.length<=2048&&!/[\\\s\p{Cc}\p{Cf}\p{Cs}#]/u.test(value));
+    let url,decoded;
+    try{url=new URL(value);decoded=decodeURIComponent(url.pathname);}catch{throw unsafeCatalog();}
+    approved(url.protocol==='https:'&&url.origin===origin&&url.href===value&&!url.username&&!url.password&&!url.port&&
+      url.hostname.length<=253&&/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(url.hostname)&&
+      !/\.(?:local|localhost|internal|test|invalid|example|onion|home|lan)$/.test(url.hostname)&&
+      (url.pathname!=='/'||url.search)&&!value.endsWith('?')&&!url.pathname.includes('//')&&
+      !/%(?:00|2f|5c)/i.test(url.pathname)&&!/[\\\p{Cc}\p{Cf}]/u.test(decoded)&&
+      !/\.(?:svg|png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(decoded));
+    return url;
+  }
+  // Match the importer's duplicate-source comparison without rewriting
+  // the actual reviewed link or the bytes used for the external case ID.
+  function storyKey(value){
+    const url=new URL(value);
+    for(const key of [...url.searchParams.keys()]){
+      if(/^(utm_|fbclid$|gclid$|msclkid$|mc_)/i.test(key))url.searchParams.delete(key);
+    }
+    url.searchParams.sort();
+    url.pathname=url.pathname.replace(/\/+$/,'')||'/';
+    return url.href.replace(/%([a-f\d]{2})/ig,(encoded,hex)=>{
+      const c=String.fromCharCode(parseInt(hex,16));
+      return /^[a-z\d._~-]$/i.test(c)?c:encoded.toUpperCase();
+    });
+  }
+  function cardFields(row,origin=spca){
     const {source_case_id,pet_name,approved_story,source_url,finish}=row||{};
-    requireValue(/^\d{1,12}$/.test(source_case_id)&&source_url==='https://medical.spca.bc.ca/animal/'+source_case_id+'/'&&
-      typeof pet_name==='string'&&pet_name.trim()&&(approved_story==null||typeof approved_story==='string')&&
-      ['standard','foil','gold'].includes(finish));
-    return {source_case_id:String(source_case_id),pet_name,approved_story:approved_story??null,source_url,finish};
+    const url=source(source_url,origin);
+    const native=origin===spca&&!url.search&&/^\/animal\/([1-9]\d{0,11})\/$/.exec(url.pathname);
+    approved(typeof source_case_id==='string'&&(native?source_case_id===native[1]:/^[a-f0-9]{14}$/.test(source_case_id)));
+    editorial(pet_name,120);
+    if(approved_story!=null||!native)editorial(approved_story,900);
+    approved(['standard','foil','gold'].includes(finish));
+    return {source_case_id,pet_name,approved_story:approved_story??null,source_url,finish};
+  }
+  async function approvedCard(row,edition){
+    approved(row.campaign_id===edition.id&&uuid(row.card_id));
+    const fields=cardFields(row,edition.source_origin);
+    if(fields.source_case_id.length===14){
+      const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(fields.source_url));
+      const key=Array.from(new Uint8Array(bytes,0,7),b=>b.toString(16).padStart(2,'0')).join('');
+      approved(fields.source_case_id===key);
+    }
+    return {id:row.card_id,...fields};
+  }
+  function sameCard(actual,expected){
+    return !!expected&&['id','source_case_id','source_url','pet_name','approved_story','finish'].every(k=>actual[k]===expected[k]);
+  }
+  async function catalogFor(token,edition,recheck=false){
+    check(token);
+    approved(edition?.pack_api_version===2&&edition.published===true);
+    editorial(edition.title,120);
+    const prior=catalogs.get(edition.id);
+    if(prior&&!recheck)return prior;
+    // Public edition membership is independent of a pack's private draw order.
+    // No position, asset, draft or owner field is requested here.
+    const rows=await pages(token,()=>client.from('campaign_cards').select(cardColumns)
+      .eq('campaign_id',edition.id).order('card_id',{ascending:true}));
+    approved(rows.length>=5&&rows.length<=200);
+    const cards=await Promise.all(rows.map(row=>approvedCard(row,edition)));
+    check(token);
+    for(const key of ['id','source_case_id'])approved(new Set(cards.map(c=>c[key])).size===cards.length);
+    approved(new Set(cards.map(c=>storyKey(c.source_url))).size===cards.length);
+    // Preserve the original edition's printed numbering. Other frozen editions
+    // use UUID order, independent of transport order, reveal order or locale.
+    const embedded=document.querySelector('#story-data')?.textContent;
+    const guest=embedded?JSON.parse(embedded).rows:[];
+    const original=new Map(guest.map((row,i)=>[row.url,i]));
+    const native=edition.source_origin===spca&&cards.length===guest.length&&cards.every(c=>original.has(c.source_url));
+    cards.sort((a,b)=>native?original.get(a.source_url)-original.get(b.source_url):a.id<b.id?-1:1);
+    cards.forEach((card,i)=>{card.serial=i+1;});
+    if(prior)approved(prior.length===cards.length&&cards.every((card,i)=>sameCard(card,prior[i])));
+    catalogs.set(edition.id,cards);
+    return cards;
   }
   function validateOrder(raw,campaignId,quantity){
     const ids=raw?.sealed_pack_ids;
@@ -44,7 +124,7 @@
       raw.demo_total_cents===quantity*500&&Array.isArray(ids)&&ids.length===quantity&&ids.every(uuid)&&new Set(ids).size===quantity);
     return {order_id:raw.order_id,campaign_id:campaignId,quantity,demo_total_cents:quantity*500,sealed_pack_ids:ids.slice()};
   }
-  function validateReveal(raw,packId,position,positionShares=false){
+  function validateReveal(raw,packId,position,positionShares=false,origin=spca){
     requireValue(raw?.pack_id===packId&&raw.position===position&&integer(raw.revealed_count,position,5)&&
       typeof raw.new_collection_card==='boolean'&&integer(raw.points_awarded_this_call,0,100)&&integer(raw.card_earned_points,0,100)&&
       uuid(raw.card?.id)&&raw.card.position===position);
@@ -54,11 +134,11 @@
     return {pack_id:packId,position,revealed_count:raw.revealed_count,new_collection_card:raw.new_collection_card,
       demo_share_cents:raw.demo_share_cents??null,
       points_awarded_this_call:raw.points_awarded_this_call,card_earned_points:raw.card_earned_points,
-      card:{id:raw.card.id,position,...cardFields(raw.card)}};
+      card:{id:raw.card.id,position,...cardFields(raw.card,origin)}};
   }
 
   const confirmedSlots=new Map();
-  const empty=()=>({positionShares:false,edition:null,editions:[],profile:null,packs:[],orders:[],collection:[],points:0,standings:[],legacy:[],legacyPoints:0});
+  const empty=()=>({catalog:[],positionShares:false,edition:null,editions:[],profile:null,packs:[],orders:[],collection:[],points:0,standings:[],legacy:[],legacyPoints:0});
   let client=null,unsubscribe=null,userId=null,epoch=0,ready=false,state=empty(),error='',notice='',busy=false;
   let email='',enterCode=false,tail=Promise.resolve(),authIntent=false;
   const open=edition=>!!edition&&Date.parse(edition.starts_at)<=Date.now()&&Date.now()<Date.parse(edition.ends_at);
@@ -76,7 +156,7 @@
   // Every async continuation is bound to the client and identity that started it.
   // Invalidating the epoch also detaches a slow old request from the new account's queue.
   function identity(id){
-    epoch++;confirmedSlots.clear();userId=id;state=empty();error='';notice='';email='';enterCode=false;busy=false;
+    epoch++;catalogs.clear();confirmedSlots.clear();userId=id;state=empty();error='';notice='';email='';enterCode=false;busy=false;
     tail=Promise.resolve();
     if(attached){attached=false;Promise.resolve(window.pawShop?.setCloud?.(null)).catch(()=>{});}
   }
@@ -141,8 +221,8 @@
     }
   }
   const cardColumns='campaign_id,card_id,source_case_id,pet_name,approved_story,source_url,finish';
-  async function withCards(token,owned,legacy=false){
-    // Query metadata only for IDs already granted to this owner, scoped by campaign.
+  async function withCards(token,owned,legacy=false,editions=[],selected=null,roster=[]){
+    // Other editions contribute only already-owned history, never binder slots.
     const byEdition=new Map(), metadata=new Map();
     for(const row of owned){
       requireValue(uuid(row.campaign_id)&&uuid(row.card_id));
@@ -150,6 +230,11 @@
       byEdition.get(row.campaign_id).push(row.card_id);
     }
     for(const [edition,ids] of byEdition){
+      if(!legacy&&edition===selected?.id){
+        for(const card of roster)metadata.set(edition+':'+card.id,card);
+        continue;
+      }
+      const published=editions.find(row=>row.id===edition);
       for(let i=0;i<ids.length;i+=40){
         const subset=ids.slice(i,i+40);
         const rows=await request(token,client.from('campaign_cards').select(cardColumns).eq('campaign_id',edition).in('card_id',subset));
@@ -157,17 +242,23 @@
           requireValue(row.campaign_id===edition&&subset.includes(row.card_id));
           // Historical editions can use other source formats. Retain their
           // labels without turning an unapproved address into a link.
-          const fields=legacy?{
+          if(!legacy){
+            // An unavailable historical link must not disable a different edition.
+            try{metadata.set(edition+':'+row.card_id,await approvedCard(row,published));}
+            catch{metadata.set(edition+':'+row.card_id,{id:row.card_id,pet_name:'Earlier card'});}
+            continue;
+          }
+          const fields={
             pet_name:row.pet_name||'Earlier card',finish:row.finish,
             source_case_id:row.source_case_id,
             source_url:/^https:\/\/medical\.spca\.bc\.ca\/animal\/\d{1,12}\/$/.test(row.source_url)?row.source_url:null
-          }:cardFields(row);
+          };
           metadata.set(edition+':'+row.card_id,{id:row.card_id,...fields});
         }
       }
     }
     return owned.map(row=>{
-      const card=metadata.get(row.campaign_id+':'+row.card_id)||(legacy?{id:row.card_id,pet_name:'Earlier card'}:null);
+      const card=metadata.get(row.campaign_id+':'+row.card_id)||(legacy||row.campaign_id!==selected?.id?{id:row.card_id,pet_name:'Earlier card'}:null);
       requireValue(card);
       return {...row,source_case_id:card.source_case_id,card};
     });
@@ -201,14 +292,14 @@
     }
     return {positionShares,owned:[...unique.values()]};
   }
-  async function load(token,preferred=state.edition?.id||preferredEdition()){
+  async function load(token,preferred=state.edition?.id||preferredEdition(),recheck=false){
     check(token);
     const id=userId,now=new Date().toISOString();
     const own=(table,columns)=>client.from(table).select(columns).eq('owner_id',id);
     const profileRequest=()=>client.from('profiles').select('display_name,leaderboard_opt_in').eq('id',id).maybeSingle();
     let edition=null,editions=[],v2=true;
     try{
-      editions=await pages(token,()=>client.from('campaigns').select('id,title,starts_at,ends_at,first_card_points,pack_api_version')
+      editions=await pages(token,()=>client.from('campaigns').select('id,title,starts_at,ends_at,first_card_points,pack_api_version,source_origin,published')
         .eq('published',true).eq('pack_api_version',2).lte('starts_at',now).order('starts_at',{ascending:false}).order('id'));
       for(const item of editions)requireValue(uuid(item.id)&&item.pack_api_version===2&&Date.parse(item.ends_at)>Date.parse(item.starts_at));
       edition=editions.find(item=>item.id===preferred)||editions[0]||null;
@@ -228,9 +319,21 @@
     ]);
     for(const row of orders)requireValue(uuid(row.id)&&uuid(row.campaign_id)&&uuid(row.request_id)&&integer(row.quantity,1,12)&&row.demo_total_cents===500*row.quantity);
     for(const row of packs)requireValue(uuid(row.id)&&uuid(row.order_id)&&uuid(row.campaign_id)&&integer(row.order_position,1,12)&&integer(row.revealed_count,0,5));
-    const [cards,earlier]=await Promise.all([withCards(token,owned),withCards(token,legacy,true)]);
+    let catalog=[];
+    try{if(edition)catalog=await catalogFor(token,edition,recheck);}
+    catch(e){
+      check(token);
+      if(e.code==='INVALID_CATALOG'&&state.edition?.id===edition.id){
+        // Rechecking a previously loaded, now inconsistent publication must
+        // close its checkout and discard the detached shop callbacks.
+        state=empty();
+        await syncShop();
+      }
+      throw e;
+    }
+    const [cards,earlier]=await Promise.all([withCards(token,owned,false,editions,edition,catalog),withCards(token,legacy,true)]);
     await verify(token);
-    state={positionShares,edition,editions,profile,orders,packs,collection:cards,legacy:earlier,standings,
+    state={catalog,positionShares,edition,editions,profile,orders,packs,collection:cards,legacy:earlier,standings,
       points:owned.reduce((n,row)=>n+(row.campaign_id===edition?.id?row.points:0),0),
       legacyPoints:legacyEvents.reduce((n,row)=>n+row.points,0)};
     ready=true;error='';
@@ -318,9 +421,13 @@
       throw local('POSITION_UNAVAILABLE','Only revealed cards and the next card are available.');
     }
     check(token);
+    const edition=state.editions.find(row=>row.id===pack.campaign_id);
+    const catalog=await catalogFor(token,edition);
+    check(token);
     const result=validateReveal(await request(token,client.rpc('reveal_pack_card_v2',{
       p_pack_id:packId,p_position:position
-    })),packId,position,state.positionShares);
+    })),packId,position,state.positionShares,edition.source_origin);
+    approved(sameCard(result.card,catalog.find(card=>card.id===result.card.id)));
     check(token);
     // Positions are immutable. The same case can appear in several slots,
     // each with its own share and original grant. Only the call award changes.
@@ -355,6 +462,7 @@
     const current=row=>row.campaign_id===campaignId;
     return {
       ownerId:userId,campaignId,version:2,canOrder:open(state.edition),
+      edition:copy(state.edition),catalog:copy(state.catalog),
       packs:copy(state.packs.filter(current)),collection:copy(state.collection.filter(current)),points:state.points,
       placeOrder:async({quantity,requestId})=>{guard();return placeOrder(quantity,requestId);},
       reveal:async({packId,position})=>{
@@ -390,7 +498,7 @@
         await syncShop();check(token);publish();
       }
       if(id){
-        const job=tail.then(()=>load(token,preferredEdition()));
+        const job=tail.then(()=>load(token,preferredEdition(),true));
         tail=job.catch(()=>{});
         await job;
       }else{
@@ -408,7 +516,7 @@
   async function selectEdition(id){
     if(!state.editions.some(row=>row.id===id))throw changed();
     const token=epoch;
-    await authenticated(async current=>{await load(current,id);return true;});
+    await authenticated(async current=>{await load(current,id,true);return true;});
     check(token);
     try{
       if(id===state.editions[0]?.id)sessionStorage.removeItem(editionKey());
@@ -501,6 +609,7 @@
     }
     const name=escape(state.profile?.display_name||'Animal friend');
     const edition=state.edition;
+    const selectedCards=state.collection.filter(row=>row.campaign_id===edition?.id);
     const status=edition?(open(edition)?'Orders open':'Orders closed')+' · '+escape(edition.title):'No published account edition yet.';
     const sealed=state.packs.filter(p=>p.campaign_id===edition?.id&&p.revealed_count===0).length;
     const opening=state.packs.filter(p=>p.campaign_id===edition?.id&&p.revealed_count>0&&p.revealed_count<5).length;
@@ -512,7 +621,7 @@
       '<section><h3>'+state.points+' verified points</h3><p>'+status+'</p><p>'+sealed+' sealed · '+opening+' in progress</p>'+
       (edition&&edition.id!==state.editions[0]?.id?'<button type="button" data-edition="'+state.editions[0].id+'">Return to latest edition</button>':'')+
       (board?'<h4>Campaign standings</h4><ol class="account-list">'+board+'</ol>':'')+'</section>'+
-      '<section><h3>Saved cards</h3>'+(state.collection.length?cardList(state.collection):'<p>No account cards revealed yet.</p>')+'</section>'+
+      '<section><h3>Saved cards</h3>'+(selectedCards.length?cardList(selectedCards):'<p>No cards revealed in this edition yet.</p>')+'</section>'+
       '<section><h3>Order history</h3>'+history()+'</section>'+
       (state.legacy.length||state.legacyPoints?'<section><h3>Earlier editions (V1)</h3><p>'+state.legacyPoints+' earlier points, counted separately.</p>'+cardList(state.legacy)+'</section>':'')+'</div>');
   }

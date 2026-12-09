@@ -5,8 +5,22 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let page=-1,busy=false,focusBefore=null,practice=false,openingOwned=false;
 const catalogIndex=new Map(stories.map((s,i)=>[String(s.id),i]));
 const packSize=5;
+const originalOrigin='https://medical.spca.bc.ca';
+const setupCampaign=window.pawCampaignConfig;
+const guestOrigin=setupCampaign?.sourceOrigin||originalOrigin;
+const guestCharity=setupCampaign?.charityName||(guestOrigin===originalOrigin?'BC SPCA':new URL(guestOrigin).hostname);
+function configuredCharity(origin){
+  return setupCampaign?.sourceOrigin===origin?setupCampaign.charityName:null;
+}
 let drawRows=[],ripGeneration=0,accountView=null;
-const visibleStory=i=>accountView?.cards.get(String(stories[i]?.id))||stories[i];
+// Guest saves always refer to the embedded series. An account edition has
+// its own immutable serial order and a separate set of collected IDs.
+const displayRows=()=>accountView?.roster??stories;
+const displayIndex=()=>accountView?.index??catalogIndex;
+const visibleStory=i=>{
+  const row=displayRows()[i];
+  return accountView?.cards.get(String(row?.id))||row;
+};
 function publishFaces(rows){
   drawRows=rows.slice();
   window.dispatchEvent(new Event('paw:draw'));
@@ -14,7 +28,7 @@ function publishFaces(rows){
 function randomIds(){
   // Each slot has its own independent draw. Reject the incomplete remainder
   // of the uint32 range so every catalog position has the same probability.
-  const ids=[...catalogIndex.keys()],n=ids.length;
+  const ids=[...displayIndex().keys()],n=ids.length;
   if(!n)return [];
   const limit=2**32-(2**32%n),word=new Uint32Array(1);
   return Array.from({length:packSize},()=>{
@@ -27,9 +41,9 @@ window.pawCurrentStory=()=>drawRows[page]||null;
 window.pawSetPackDraw=ids=>{
   if(!Array.isArray(ids)||ids.length!==packSize)return false;
   const keys=ids.map(String);
-  if(keys.some(id=>!catalogIndex.has(id)))return false;
+  if(keys.some(id=>!displayIndex().has(id)))return false;
   if(page>=0&&!finished)return keys.every((id,i)=>id===String(drawRows[i]?.id));
-  const rows=keys.map(id=>stories[catalogIndex.get(id)]);
+  const rows=keys.map(id=>displayRows()[displayIndex().get(id)]);
   if(!Array.isArray(rows)||rows.length!==packSize||rows.some((s,i)=>String(s?.id)!==keys[i]))return false;
   if(accountView&&!practice)return false;
   publishFaces(rows);return true;
@@ -51,7 +65,8 @@ function readCollection(){
   $('#tally').textContent=collectionCount();
 }
 function collectionCount(){
-  return `${stories.filter(s=>owned.has(String(s.id))).length} of ${stories.length}`;
+  const rows=displayRows();
+  return `${rows.filter(s=>owned.has(String(s.id))).length} of ${rows.length}`;
 }
 readCollection();
 function persist(story,resuming){
@@ -82,11 +97,12 @@ function printLabel(s,i){
   return `${s.name}, card ${i+1}, appeal ${s.id}, ${s.species}, ${s.need}${s.tone==='rose'?', foil':''}`;
 }
 function card(s,i,clickable=true,extra=''){
-  const tag=clickable?'button':'span',serial=catalogIndex.get(String(s.id));
+  const tag=clickable?'button':'span',serial=s.serial!=null?s.serial-1:catalogIndex.get(String(s.id));
   const attrs=clickable?`type="button" data-card="${i}" data-case="${esc(s.id)}" aria-label="Inspect ${esc(printLabel(s,serial))}"`:'';
   return `<${tag} class="card printed ${extra} ${s.tone==='rose'?'foil-print':''}" ${attrs}><img draggable="false" alt="${esc(printLabel(s,serial))}" src="${esc(window.pawPrint(s,serial))}"></${tag}>`;
 }
 function storyLink(s){
+  if(s.cardId||guestOrigin!==originalOrigin)return s.url;
   if(photoMode||location.protocol==='file:'||/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(location.hostname))return s.url;
   const link=new URL(location.href);link.search='';link.hash='';link.searchParams.set('pet',String(s.id));return link.href;
 }
@@ -137,12 +153,14 @@ function openStory(s,i,origin=null){
   sourceCard=origin;
   focusBefore=origin||document.activeElement;
   const preview=i>=0?'<div class="inspect-print"><div class="inspect-flight"><div class="inspect-turn">'+card(s,i,false)+cardback+'</div></div><button type="button" id="inspect-flip" aria-pressed="false">Flip card</button></div>':'<div class="archive-mark" aria-hidden="true">✦</div>';
-  const label=i<0?'Earlier pack':`BC SPCA   /   Appeal ${s.id}`;
+  const source=s.accountSource||guestCharity;
+  const label=i<0?'Earlier pack':`${source}   /   Appeal ${s.id}`;
+  const linkLabel=s.accountSource||guestOrigin!==originalOrigin?'Original appeal':'BC SPCA appeal';
   $('#detail').innerHTML=preview+`<div class="story-copy">
     <p class="eyebrow">${esc(label)}</p>
     <h3 id="pet-name">${esc(s.name)}</h3>
     <p>${esc(s.story)}</p>
-    <div class="story-actions"><a class="primary" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" aria-label="Read original appeal">BC SPCA appeal <span aria-hidden="true">↗</span></a>
+    <div class="story-actions"><a class="primary" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" aria-label="Read original appeal">${linkLabel} <span aria-hidden="true">↗</span></a>
     <button type="button" id="share-detail">Share</button></div>
     <input id="share-fallback" aria-label="Story link" hidden readonly></div>`;
   $('#share-detail').onclick=async()=>{const url=storyLink(s);try{if(typeof navigator.share==='function'){try{await navigator.share({title:s.name,url});return;}catch(e){if(e?.name==='AbortError')return;}}await navigator.clipboard.writeText(url);$('#share-detail').textContent='Story link copied';}catch{const field=$('#share-fallback');field.hidden=false;field.value=url;field.focus();field.select()}};
@@ -171,9 +189,10 @@ function openStory(s,i,origin=null){
 function inspect(i,origin){const s=visibleStory(i);if(s)openStory(s,i,origin);}
 function openLinkedStory(){
   const id=new URLSearchParams(location.search).get('pet');
-  if(!id||!/^\d{1,12}$/.test(id))return;
+  if(!id||!/^(?:\d{1,18}|[a-f0-9]{14})$/.test(id))return;
   const i=stories.findIndex(s=>String(s.id)===id);
-  if(i>=0){inspect(i);return;}
+  if(i>=0){openStory(stories[i],i);return;}
+  if(guestOrigin!==originalOrigin||!/^\d{1,12}$/.test(id))return;
   openStory({id,name:'An earlier BC SPCA story',story:'This story is no longer in the featured pack. You can still check the original appeal on the BC SPCA website.',url:'https://medical.spca.bc.ca/animal/'+id+'/'},-1);
 }
 
@@ -298,7 +317,7 @@ function showRecap(collection){
   (collection?binderHome:ripStage).append(recap);
   recap.hidden=false;
   readCollection();
-  $('#recap-label').textContent=collection?collectionCount()+' collected':practice?'Practice · No cards saved':'Field Notes · Series 01';
+  $('#recap-label').textContent=collection?collectionCount()+' collected':practice?'Practice · No cards saved':accountView?.externalTitle||'Field Notes · Series 01';
   $('#recap-title').textContent=collection?'My collection':'Your five cards';
   $('#reset').textContent=collection&&page>=0&&!finished?'Return to pack':practice?'Practice again':'Open another pack';
   $('#campaign-profile').hidden=!!accountView||(!collection&&practice);
@@ -307,9 +326,9 @@ function showRecap(collection){
     deck.hidden=true;controls.hidden=true;$('#hint').hidden=true;
     if(openingOwned){openingOwned=false;window.pawShop?.finishPack?.();}
   }
-  const rows=collection?stories.map((_,i)=>visibleStory(i)):drawRows;
+  const rows=collection?displayRows().map((_,i)=>visibleStory(i)):drawRows;
   $('#grid').innerHTML=rows.map((s,i)=>{
-    const id=String(s.id),serial=String(catalogIndex.get(id)+1).padStart(3,'0');
+    const id=String(s.id),serial=String(displayIndex().get(id)+1).padStart(3,'0');
     if(collection&&!owned.has(id))return `<span class="locked-print" aria-label="Card ${serial}, not collected">${serial}</span>`;
     const count=copies.get(id)?.count||1;
     if(!collection||count===1)return card(s,i);
@@ -349,7 +368,7 @@ function updatePackStart(){
   $('#hint').textContent=ready?'Pull the gold tab to the left':'';
 }
 async function advance(){
-  if(busy||dialog.open)return;
+  if(busy||dialog.open||window.pawShop?.inputLocked())return;
   const phase=window.pawCampaign?.getSummary().phase||'open';
   if(!accountView&&page===-1&&!practice&&(phase==='upcoming'||(phase==='ended'&&window.pawShop?.canOpen()!==true)))return;
   if(page===packSize-1){showRecap(false);return;}
@@ -491,7 +510,7 @@ function clearPeel(){
   for(const name of ['--tear','--seam-x','--seam-y'])pack.style.removeProperty(name);
 }
 function beginDrag(e,start,target,width){
-  if(drag||!e.isPrimary||e.button!==0||busy||dialog.open)return;
+  if(drag||!e.isPrimary||e.button!==0||busy||dialog.open||window.pawShop?.inputLocked())return;
   suppress=0;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,start,width,axis:null,progress:0};
   target.setPointerCapture(e.pointerId);
@@ -558,7 +577,7 @@ window.addEventListener('pointerup',e=>finish(e,false));
 for(const type of ['pointercancel','lostpointercapture'])ripStage.addEventListener(type,e=>finish(e,true));
 window.addEventListener('blur',()=>finish(null,true));
 window.addEventListener('keydown',e=>{if(e.key==='Escape')finish(null,true);});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(!b)return;if(deck.contains(b)&&performance.now()<suppress&&e.detail!==0)return;if(b.classList.contains('flipped')){$('#flip').click();return}inspect(catalogIndex.get(b.dataset.case),b)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(!b)return;if(deck.contains(b)&&performance.now()<suppress&&e.detail!==0)return;if(b.classList.contains('flipped')){$('#flip').click();return}inspect(displayIndex().get(b.dataset.case),b)});
 
 // A scope transition invalidates both in-flight RPCs and already scheduled
 // animation callbacks. No guest storage is copied into an account or vice versa.
@@ -572,6 +591,14 @@ function switchRipOwner(view){
   delete deck.dataset.nextCase;$('#flip').disabled=false;
   accountView=view;owned.clear();copies.clear();readCollection();
   resetPack({force:true});publishFaces([]);
+}
+function restorePracticeFace(saved){
+  practice=true;
+  if(!window.pawSetPackDraw(saved.ids))return;
+  page=saved.page;action.hidden=false;tryPractice.hidden=true;
+  ripStage.classList.remove('practice-offer');
+  showCard(false,true);action.disabled=false;
+  deck.querySelector('.active-card')?.focus({preventScroll:true});
 }
 function restoreAccountFaces(rows){
   if(!accountView||!rows.length)return;

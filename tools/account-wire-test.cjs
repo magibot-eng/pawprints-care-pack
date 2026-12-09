@@ -18,7 +18,7 @@ const apiKey = [keySegment({alg:'HS256',kid:'amplifygen3-apikey-hmac-v1'}),keySe
 const uid = 'test-reader';
 const email = 'reader@example.test';
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12,'0');
-const edition = {
+const defaultEdition = {
   id:uuid(1), title:'Field Notes', published:true, pack_api_version:2,
   source_origin:'https://medical.spca.bc.ca', first_card_points:20,
   starts_at:'2026-12-08T08:00:00Z', ends_at:'2026-12-18T08:00:00Z'
@@ -30,17 +30,24 @@ const secondUser = {...user,id:'second-reader',email:'another@example.test'};
 const jarFor = id => '__Host-amplifygen3.session_token=offline-'+id;
 const encode = data => Buffer.from(JSON.stringify(data)).toString('base64url');
 const tokenFor = id => [encode({alg:'RS256', typ:'JWT'}), encode({
-  sub:id, iss:backend, aud:backend, role:'authenticated', exp:Date.parse(edition.ends_at)/1000
+  sub:id, iss:backend, aud:backend, role:'authenticated', exp:Date.parse(defaultEdition.ends_at)/1000
 }), 'dGVzdA'].join('.');
 
-function build(dir) {
-  for (const entry of ['src','data','tools/build.mjs','package.json']) {
+function build(dir,{campaignFile,hackathonPhotos=false}={}) {
+  for (const entry of ['src','data','package.json','tools/build.mjs','tools/campaign-validate.mjs']) {
     fs.cpSync(path.join(root,entry), path.join(dir,entry), {recursive:true});
   }
   fs.symlinkSync(path.join(root,'node_modules'),path.join(dir,'node_modules'),'dir');
-  execFileSync(process.execPath,['tools/build.mjs'],{
-    cwd:dir, env:{...process.env,AMPLIFY_BACKEND_URL:backend,AMPLIFY_BACKEND_PUBLISHABLE_KEY:apiKey}
-  });
+  const env={...process.env,AMPLIFY_BACKEND_URL:backend,AMPLIFY_BACKEND_PUBLISHABLE_KEY:apiKey};
+  delete env.PAW_CAMPAIGN_FILE;
+  if(campaignFile)env.PAW_CAMPAIGN_FILE=campaignFile;
+  const args=['tools/build.mjs'];
+  if(hackathonPhotos){
+    // The link and photo-bearing output live only in the caller's scratch directory.
+    fs.symlinkSync(path.join(root,'.private-photos'),path.join(dir,'hackathon-demo-assets'),'dir');
+    args.push('--hackathon-photos');
+  }
+  execFileSync(process.execPath,args,{cwd:dir,env});
 }
 
 // Return only the requested projection. An overgenerous fixture can hide a
@@ -58,6 +65,9 @@ function select(rows, params) {
       throw Error('Unexpected filter '+field+' '+op);
     });
   }
+  if (params.get('order')==='card_id.asc') {
+    rows=[...rows].sort((a,b)=>a.card_id.localeCompare(b.card_id));
+  }
   const offset = Number(params.get('offset')||0);
   const columns = params.get('select');
   assert.ok(columns && !columns.includes('*'), 'Expected explicit read columns');
@@ -68,23 +78,36 @@ function select(rows, params) {
     })));
 }
 
-// mockGateway(dir, failures, dynamicOrder = false, duplicate = false)
+// mockGateway(dir, failures, dynamicOrder = false, duplicate = false, fixture = {})
+// fixture.edition overrides campaign fields. fixture.cards supplies its public
+// catalog in storage order. Set fixture.priorGuest to include an earlier native
+// edition and a sealed order. PostgREST applies the requested order before paging.
 // dynamicOrder accepts the shop's own request UUID. The default deck contains
 // five distinct cards. duplicate uses the fixed V3 sequence A, B, A, C, A.
+// fixture.quantity defaults to two. fixture.draws may specify each pack’s five indices.
 // Only this Node fixture knows the future draw. The browser receives one
 // position per reveal and a single collection row per distinct card.
-function mockGateway(dir, failures, dynamicOrder=false, duplicate=false) {
+function mockGateway(dir, failures, dynamicOrder=false, duplicate=false, fixture={}) {
+  const edition={...defaultEdition,...fixture.edition};
   const cases = JSON.parse(fs.readFileSync(path.join(root,'data/care-pack-edition.json'),'utf8')).rows;
   assert.equal(cases.length,9);
-  const cards = cases.map((row,i)=>({
+  const cards = fixture.cards ?? cases.map((row,i)=>({
     campaign_id:edition.id,card_id:uuid(100+i),source_case_id:String(row.id),
     source_url:row.url,pet_name:row.name,approved_story:row.story,finish:'standard'
   }));
+  // Reverse the old edition's UUIDs to prove native printed numbers stay in
+  // original shell order even when external editions use lexical UUID order.
+  const prior={...defaultEdition,id:uuid(72),title:'Earlier Care Pack',
+    starts_at:'2026-11-08T08:00:00Z',ends_at:'2026-11-18T08:00:00Z'};
+  const archived=fixture.priorGuest?cases.map((row,i)=>({
+    campaign_id:prior.id,card_id:uuid(500-i),source_case_id:String(row.id),
+    source_url:row.url,pet_name:row.name,approved_story:row.story,finish:'standard'
+  })):[];
   const sequence=duplicate?[0,1,0,2,0]:[0,1,2,3,4];
   const emptyOwner=()=>({profile:null,order:null,packs:[],collection:[]});
   const state = {
     ...emptyOwner(),signedIn:false,legacyV2:false,timeoutPosition:null,holdReveal:null,
-    orderCalls:0, revealCalls:[], signOuts:0, tokens:0, refusals:0, consents:[]
+    orderCalls:0, revealCalls:[], catalogReads:0, signOuts:0, tokens:0, refusals:0, consents:[]
   };
   const owners=new Map([[uid,state],[secondUser.id,emptyOwner()]]);
   let sessionUser=user;
@@ -92,6 +115,7 @@ function mockGateway(dir, failures, dynamicOrder=false, duplicate=false) {
   async function handle(route) {
     const request = route.request(), url = new URL(request.url());
     const method = request.method(), headers = request.headers();
+    assert.notEqual(request.resourceType(),'image','The shell must not fetch image assets');
     if (url.origin===origin) {
       assert.equal(method,'GET');
       const file = url.pathname==='/' ? 'index.html' : url.pathname.slice(1);
@@ -148,7 +172,7 @@ function mockGateway(dir, failures, dynamicOrder=false, duplicate=false) {
     // cross sign-out and a subsequent sign-in from a different account.
     const ownerId=sessionUser.id;
     const owner=owners.get(ownerId);
-    const publicRead = method==='GET' && ['campaigns','campaign_standings'].includes(table);
+    const publicRead = method==='GET' && ['campaigns','campaign_standings','campaign_cards'].includes(table);
     if (!publicRead) {
       assert.equal(headers.authorization,'Bearer '+tokenFor(ownerId));
       if(state.revokeAtRead&&table==='rpc/reveal_pack_card_v2'){state.revokeAtRead=false;state.signedIn=false;}
@@ -176,19 +200,21 @@ function mockGateway(dir, failures, dynamicOrder=false, duplicate=false) {
       assert.ok(owner.profile);
       const expected=dynamicOrder?(owner.order?.request_id||body.p_request_id):requestId;
       assert.match(expected,/^[0-9a-f-]{36}$/i);
-      assert.deepEqual(body,{p_campaign_id:edition.id,p_quantity:2,p_request_id:expected});
+      const quantity=fixture.quantity??2;
+      assert.ok(Number.isInteger(quantity)&&quantity>=1&&quantity<=12);
+      assert.deepEqual(body,{p_campaign_id:edition.id,p_quantity:quantity,p_request_id:expected});
       state.orderCalls++;
       if (!owner.order) {
         owner.order={id:uuid(3),owner_id:ownerId,campaign_id:edition.id,request_id:expected,
-          quantity:2,demo_total_cents:1000,created_at:now};
-        owner.packs=[4,5].map((n,i)=>({id:uuid(n),order_id:owner.order.id,owner_id:ownerId,
+          quantity,demo_total_cents:quantity*500,created_at:now};
+        owner.packs=Array.from({length:quantity},(_,i)=>({id:uuid(4+i),order_id:owner.order.id,owner_id:ownerId,
           campaign_id:edition.id,order_position:i+1,revealed_count:0}));
         // The database committed but the caller lost the reply. An explicit
         // retry with the original checkout ID must recover the same order.
         return route.abort('connectionreset');
       }
-      return reply({order_id:owner.order.id,campaign_id:edition.id,quantity:2,
-        demo_total_cents:1000,sealed_pack_ids:owner.packs.map(p=>p.id)});
+      return reply({order_id:owner.order.id,campaign_id:edition.id,quantity,
+        demo_total_cents:owner.order.demo_total_cents,sealed_pack_ids:owner.packs.map(p=>p.id)});
     }
     if (method==='POST' && table==='rpc/reveal_pack_card_v2') {
       const pack=owner.packs.find(item=>item.id===body.p_pack_id);
@@ -197,7 +223,8 @@ function mockGateway(dir, failures, dynamicOrder=false, duplicate=false) {
       assert.deepEqual(body,{p_pack_id:pack.id,p_position:position});
       assert.ok(Number.isInteger(position)&&position>=1&&position<=5&&position<=pack.revealed_count+1);
       state.revealCalls.push(position);
-      const {campaign_id,card_id,...card}=cards[sequence[position-1]];
+      const slots=fixture.draws?.[pack.order_position-1]??sequence;
+      const {campaign_id,card_id,...card}=cards[slots[position-1]];
       const first=position>pack.revealed_count;
       let entry=owner.collection.find(row=>row.campaign_id===campaign_id&&row.card_id===card_id);
       const isNew=first&&!entry;
@@ -218,15 +245,24 @@ function mockGateway(dir, failures, dynamicOrder=false, duplicate=false) {
         return route.abort('timedout');
       }
       if(state.holdReveal)await state.holdReveal();
+      if(state.alterReveal)state.alterReveal(result);
       return reply(result);
     }
     assert.equal(method,'GET');
+    const orders=owner.order?[owner.order]:[];
+    const packs=owner.packs.slice();
+    if(fixture.priorGuest&&ownerId===uid){
+      orders.push({id:uuid(73),owner_id:uid,campaign_id:prior.id,request_id:uuid(74),
+        quantity:1,demo_total_cents:500,created_at:'2026-11-10T12:00:00Z'});
+      packs.push({id:uuid(75),owner_id:uid,campaign_id:prior.id,order_id:uuid(73),
+        order_position:1,revealed_count:0});
+    }
     const tables={
-      campaigns:[edition],profiles:owner.profile?[owner.profile]:[],
+      campaigns:fixture.priorGuest?[edition,prior]:[edition],profiles:owner.profile?[owner.profile]:[],
       campaign_standings:owner.profile?.leaderboard_opt_in&&owner.collection.length?
         [{campaign_id:edition.id,public_entry_id:uuid(9),pseudonym:owner.profile.display_name,score:owner.collection.reduce((sum,row)=>sum+row.points,0)}]:[],
-      pack_orders_v2:owner.order?[owner.order]:[],sealed_packs_v2:owner.packs,
-      collection_cards_v2:owner.collection,campaign_cards:cards,
+      pack_orders_v2:orders,sealed_packs_v2:packs,
+      collection_cards_v2:owner.collection,campaign_cards:[...cards,...archived],
       collection_cards:[],point_events:[],pack_openings:[]
     };
     assert.ok(Object.hasOwn(tables,table),'Unexpected relation '+table);
@@ -235,11 +271,25 @@ function mockGateway(dir, failures, dynamicOrder=false, duplicate=false) {
     if (['collection_cards','collection_cards_v2','point_events','pack_orders_v2','sealed_packs_v2'].includes(table)) {
       assert.equal(url.searchParams.get('owner_id'),'eq.'+ownerId);
     }
+    if(table==='campaigns'&&url.searchParams.has('pack_api_version')){
+      assert.ok(url.searchParams.get('select')?.split(',').includes('source_origin'),
+        'The account edition must identify its approved source');
+    }
     if (table==='campaign_cards') {
-      assert.equal(url.searchParams.get('campaign_id'),'eq.'+edition.id);
-      const filter=url.searchParams.get('card_id');
-      const ids=filter.startsWith('eq.')?[filter.slice(3)]:filter.slice(4,-1).split(',').map(x=>x.replaceAll('"',''));
-      assert.ok(ids.length&&ids.every(id=>owner.collection.some(row=>row.card_id===id)),'Read only owned card metadata');
+      const params=url.searchParams;
+      const scope=params.get('campaign_id');
+      assert.ok(scope==='eq.'+edition.id||(fixture.priorGuest&&scope==='eq.'+prior.id),'Scope catalog reads to a published edition');
+      assert.deepEqual(params.get('select')?.split(',').sort(),
+        ['campaign_id','card_id','source_case_id','pet_name','approved_story','source_url','finish'].sort(),
+        'Only approved public catalog fields may be requested');
+      const filter=params.get('card_id');
+      if(filter){
+        const ids=filter.startsWith('eq.')?[filter.slice(3)]:filter.slice(4,-1).split(',').map(x=>x.replaceAll('"',''));
+        assert.ok(ids.length&&ids.every(id=>owner.collection.some(row=>'eq.'+row.campaign_id===scope&&row.card_id===id)),'Read only owned historical metadata');
+      }else{
+        assert.equal(params.get('order'),'card_id.asc','Catalog pagination needs a stable UUID order');
+        state.catalogReads++;
+      }
     }
     if(state.legacyV2&&table==='collection_cards_v2'&&url.searchParams.get('select')?.includes('first_pack_position')){
       return reply({code:'42703',message:'column collection_cards_v2.first_pack_position does not exist'},400);
@@ -256,12 +306,16 @@ function mockGateway(dir, failures, dynamicOrder=false, duplicate=false) {
   }};
 }
 
-async function login(page,address=email) {
+async function submitLogin(page,address=email) {
   await page.waitForSelector('#paw-send button[type=submit]:enabled');
   await page.fill('#paw-email',address);
   await page.click('#paw-send button:not([type=button])');
   await page.fill('#paw-otp','123456');
   await page.click('#paw-verify button:not([type=button])');
+}
+
+async function login(page,address=email) {
+  await submitLogin(page,address);
   await page.waitForFunction(()=>window.pawAccount.snapshot().canOrder);
 }
 
@@ -270,7 +324,7 @@ async function exerciseV2(page, state) {
   const snapshot = () => page.evaluate(()=>window.pawAccount.snapshot());
   await login(page);
   assert.ok(state.tokens>0);
-  assert.equal((await snapshot()).edition.id,edition.id);
+  assert.equal((await snapshot()).edition.id,defaultEdition.id);
   assert.equal(await page.isChecked('#paw-consent input[name=consent]'),false);
   await page.fill('#paw-name','Harbour Reader');
   await page.click('#paw-profile button:not([type=button])');
@@ -316,7 +370,10 @@ async function exerciseV2(page, state) {
   assert.equal(past[0].demo_share_cents,null);
   await assert.rejects(page.evaluate(id=>window.pawAccount.readCard(id,2),uuid(4)));
   assert.ok(state.revealCalls.every(position=>position===1));
-  assert.ok(!JSON.stringify(await snapshot()).includes(uuid(101)));
+  // The edition catalog is public. Pack and collection state may contain only
+  // outcomes already disclosed by the reveal RPC.
+  const {packs,collection}=await snapshot();
+  assert.ok(!JSON.stringify({packs,collection}).includes(uuid(101)));
   await page.uncheck('#paw-consent input[name=consent]');
   await page.click('#paw-consent button:not([type=button])');
   await page.waitForFunction(()=>window.pawAccount.snapshot().profile?.leaderboard_opt_in===false);
@@ -463,7 +520,7 @@ async function exerciseV3(page,state) {
   assert.equal((await snapshot()).points,60);
 }
 
-module.exports={build,mockGateway,origin,email,now,uuid};
+module.exports={build,mockGateway,origin,email,now,uuid,login,submitLogin};
 if(require.main===module)(async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paw-wire-'));
   const failures=[];

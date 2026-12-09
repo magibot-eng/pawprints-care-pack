@@ -415,3 +415,19 @@ body:is([data-screen=shop],[data-screen=checkout]) .game-header{
   background:linear-gradient(113deg,transparent 34%,#92ffff16 42%,#fffcb842 47%,#ffc1e32b 50%,#d8bbff21 54%,transparent 61%);
   background-size:220% 100%;background-position:var(--light,65%) center;
 }
+
+/* Owned inventory shares the same dark surface as the storefront. This
+   deliberately wins over the old light .shop-layout .pack-tray backing. */
+#shop-view .shop-layout .pack-tray{
+  background:#0c211a;
+  border:1px solid #716544;
+  border-radius:14px;
+  padding:15px clamp(13px,2.6vw,24px) 12px;
+  color:#f7eed8;
+}
+#shop-view .pack-tray :is(.tray-help,#tray-progress p){color:#d7e1d4}
+#shop-view .pack-tray :is(#resume-pack,#paused-packs button){color:#ffe0a2}
+#shop-view .pack-tray .tray-pack{color:#f7eed8;border-radius:9px;transition:background-color .14s}
+#shop-view .pack-tray .tray-pack:hover{background:#ffffff0d}
+#shop-view .pack-tray .tray-pack:focus-visible{outline:2px solid #f9ce7c;outline-offset:1px}
+#shop-view .pack-tray .tray-pack-label{color:inherit}
