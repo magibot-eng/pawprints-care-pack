@@ -1,15 +1,15 @@
 {
-  "checked": "2026-12-11T07:46:39.006933+00:00",
+  "checked": "2026-12-12T07:49:18.726348+00:00",
   "rows": [
     {
-      "id": "1613",
-      "name": "Figaro",
-      "species": "Cat",
+      "id": "1621",
+      "name": "Luna and Coco",
+      "species": "Animal",
       "need": "Medical Emergency",
-      "story": "This curious young feline jumped into a tub of boiling water, suffering severe burns to all four paws, his legs, and…",
+      "story": "Senior sisters Luna and Coco arrived in BC SPCA care when their guardian was moving and could no longer care for…",
       "tone": "clay",
-      "url": "https://medical.spca.bc.ca/animal/1613/",
-      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-07T141734.519-880x495.png"
+      "url": "https://medical.spca.bc.ca/animal/1621/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-11T132331.077-880x495.png"
     },
     {
       "id": "1606",
