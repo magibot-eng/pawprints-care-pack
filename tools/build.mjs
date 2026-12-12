@@ -51,7 +51,7 @@ for(const row of data.rows){
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const neutralMark='<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="10" y="6" width="21" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 24 17 19l4 4 5-8 4 4v10H11Z" fill="currentColor"/><circle cx="17" cy="14" r="2" fill="currentColor"/></svg>';
 let template=readFileSync('src/template.html','utf8');
-if(override)template=template.replace(/(<(?:a class="logo"|span class="rip-ghost-wrapper"|div id="pack")[^>]*>.*?)<svg\b.*?<\/svg>/gs,(_,before)=>before+neutralMark);
+if(override)template=template.replace('<body>', '<body data-portable>').replace(/(<(?:a class="logo"|span class="rip-ghost-wrapper"|div id="pack")[^>]*>.*?)<svg\b.*?<\/svg>/gs,(_,before)=>before+neutralMark);
 let html=template
  .replaceAll('__BRAND__',()=>escape(override?campaign.charityName:'Pawprints'))
  .replaceAll('__PREVIEW_LABEL__',()=>escape(override?'Sealed pack and two sample cards':'The sealed Care Pack and two sample cards'))
@@ -65,8 +65,8 @@ let html=template
  .replaceAll('__CHARITY_NAME__',()=>escape(campaign.charityName))
  .replaceAll('__DONATION_LINK__',()=>campaign.donationUrl?'href="'+escape(campaign.donationUrl)+'"':'hidden')
  .replace('__DATA__',()=>JSON.stringify(data).replaceAll('<','\\u003c'))
- .replace('__STYLE__',()=>['style','shop','account','routes','creator','rip3d','creator'].filter(n=>existsSync('src/'+n+'.css')).map(n=>readFileSync('src/'+n+'.css','utf8')).join('\n'))
- .replace('__APP__',()=>"window.pawCampaignConfig=Object.freeze(JSON.parse(document.querySelector('#story-data').textContent).campaign);\n"+['prints','app','campaign','shop','account','routes','creator'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
+ .replace('__STYLE__',()=>['style','shop','account','routes','creator','rip3d','creator','sanctuary'].filter(n=>existsSync('src/'+n+'.css')).map(n=>readFileSync('src/'+n+'.css','utf8')).join('\n'))
+ .replace('__APP__',()=>"window.pawCampaignConfig=Object.freeze(JSON.parse(document.querySelector('#story-data').textContent).campaign);\n"+['sanctuary','prints','app','campaign','shop','account','routes','creator'].map(n=>readFileSync('src/'+n+'.js','utf8')).join('\n'));
 mkdirSync(out,{recursive:true});
 if (existsSync('src/rip3d.mjs')) {
   const {build}=await import('esbuild');

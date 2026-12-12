@@ -44,11 +44,11 @@ const target=privateMode?pathToFileURL(resolve('private-review/index.html')).hre
         return {points,cardCount,sealed:window.pawShop.remaining()};
       });
       const catalog=await page.evaluate(()=>JSON.parse(document.querySelector('#story-data').textContent).rows.map(row=>String(row.id)));
-      assert(catalog.length>5);
+      assert(catalog.length>5 && new Set(catalog).size===catalog.length);
       const verifyDraw=async()=>{
         const ids=await page.evaluate(()=>window.pawGetPackDraw().map(String));
         assert.equal(ids.length,5);
-        assert.equal(new Set(ids).size,5);
+        // Draws allow repeated cases; all five slots must belong to the roster.
         assert(ids.every(id=>catalog.includes(id)));
         assert.equal(await page.locator('.active-card[data-card="0"]').getAttribute('data-case'),ids[0]);
         return ids;

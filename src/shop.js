@@ -355,6 +355,10 @@
     if(item)window.pawSetPackDraw(item.caseIds);
   }
   try{loadGuestInventory();}catch{}
+  if(window.pawFoil){
+    const foil=new Image();foil.className='forest-foil';foil.alt='';foil.src=window.pawFoil;
+    q('#pack').append(foil);
+  }
   const packArt=q('#pack').innerHTML;
   q('#shop-pack-visual').innerHTML='<div class="mini-wrapper preview-wrapper">'+packArt+'</div>';
   // Use the same non-interactive faces as the rip. Never source separate preview art.

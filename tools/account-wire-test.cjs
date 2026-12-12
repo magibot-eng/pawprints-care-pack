@@ -181,6 +181,23 @@ function mockGateway(dir, failures, dynamicOrder=false, duplicate=false, fixture
         return reply({code:'invalid_credential',message:'JWT expired'},401);
       }
     }
+    // Creator V5/V6 queries also run when a signed-in reader is not a
+    // creator. Keep them behind the same session + bearer checks as orders.
+    if(method==='POST' && table==='rpc/creator_workspace_get'){
+      assert.deepEqual(body,{});
+      return reply(null);
+    }
+    if(method==='POST' && ['rpc/paw_story_engage','rpc/paw_story_card'].includes(table)){
+      const {p_campaign,p_card,p_kind}=body;
+      assert.ok([...cards,...archived].some(c=>c.campaign_id===p_campaign&&c.card_id===p_card));
+      if(table==='rpc/paw_story_engage'){
+        assert.ok(['view','source'].includes(p_kind));
+        assert.deepEqual(body,{p_campaign,p_card,p_kind});
+        return reply(null,204);
+      }
+      assert.deepEqual(body,{p_campaign,p_card});
+      return reply({following:false,update:null});
+    }
     if (table==='profiles' && ['POST','PATCH'].includes(method)) {
       assert.deepEqual(Object.keys(body).filter(k=>k!=='id'),['display_name']);
       if ('id' in body) assert.equal(body.id,ownerId);

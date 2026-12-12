@@ -22,21 +22,8 @@ This pass applies [Unity's game UI guidance](https://unity.com/blog/video-game-u
 - **Collection:** card index and story details, no shop controls. **Profile:** account and campaign data revealed only on purpose. A single right-aligned HUD supplies points, profile and menu; the point pulse near the rip backs up the total.
 - **Regression gate:** buy two, select the second, half-pull without spending the pack, continue a reveal through Back/Forward/reload, inspect a card, return, and reopen collection. At 1366×768 and 390×844, the opening action has no horizontal overflow and no competing sales controls.
 
-## General-purpose agent generator
+## Prepare a campaign with an agent
 
-Run `python3 -m packgen https://medical.spca.bc.ca/ --output /tmp/care-pack.json` on a machine with HTTPS egress and the AWS CLI configured for `bedrock:InvokeModel`. Add `--sources-only` to inspect source candidates without a model invocation.
+Use the [current MCP launch configuration and test prompt](agent-integration.md). Set the approved source at launch. Inspect it before invoking any paid model. Keep draft stories and their evidence in human review; the agent cannot publish an edition or collect a donation.
 
-Optional **local MCP stdio** integration (at repository root):
-
-```toml
-[mcp_servers.pawprints_packgen]
-command = "python3"
-args = ["-m", "packgen.mcp"]
-cwd = "/absolute/path/to/pawprints-care-pack"
-```
-
-Ask the agent to call `generate_charity_pack` with a public HTTPS stories URL and `limit` from 1 to 5. The tool returns a review-only `pawprints.pack.v1` JSON package with exact evidence passages, story drafts, source URLs, image references, sample date, and Bedrock token counts. It does not upload or give rights to images. HTTPS, address and redirect checks; robots rules; a page and byte cap; and the same-origin boundary limit the fetch. JS-only, blocked, private and source-inadequate sites can fail honestly; use an accessible case listing where one exists. The tool cannot publish a pack, accept payments or run arbitrary browser actions.
-
-For the showcase, do not layer in checkout, donor receipts, wallet balances, or card resale. The official external support path remains the appropriate donation action. A real payment integration would require the charity's authorized funds flow and what its processor can verify; AWS hosting is not itself a payment processor.
-
-Current prompt-driven setup: [Launch the Pawprints MCP server](agent-integration.md). The current server requires a launch-time approved source; use that guide rather than any older example above.
+Demonstrate the illustrative checkout separately from the optional external donation link. Amplify hosting is not a payment processor.

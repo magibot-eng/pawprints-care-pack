@@ -1,6 +1,6 @@
 # Charity Pack Framework
 
-This reusable framework is the hackathon submission. Turn a charity’s public stories into collectible packs: open five cards, read the original stories, and keep a collection. [Pawprints](https://preview-nfru--pawprints-aws.amplify.app/?release=real-spca-cards) is the working demo, using nine BC SPCA appeals. It is independent of BC SPCA and does not take live payments.
+Turn a charity’s public stories into collectible packs: open five cards, read the original stories, and keep a collection. [Pawprints](https://preview-nfru--pawprints-aws.amplify.app/?release=direct-rip) is the working demo, using nine BC SPCA appeals. It is independent of BC SPCA and does not take live payments.
 
 ## Run locally
 
@@ -17,7 +17,9 @@ python3 -m http.server 8080 --directory dist
 
 Open [localhost:8080](http://localhost:8080). If the archived sample campaign is closed, use **Open a free demo pack**. Collecting and points in a local guest build stay in that browser. You do not have to fetch photos, invoke a model, or refresh the example data.
 
-To see where your own name and stories go, try the fictional configuration:
+Tear across the top seam, tap a card to read the story, then drag it down to reveal the next one. The fifth pull shows the whole pack and its illustrative C$5 split. Keyboard and tap controls work without dragging. A free practice pack adds no points or inventory.
+
+This checkout ships illustrated cards, not the hosted demo’s photographs. To see where your own name and stories go, try the fictional configuration:
 
 ```sh
 PAW_CAMPAIGN_FILE=examples/fictional-campaign.json npm run build
@@ -48,7 +50,7 @@ The same rules apply to a specific card: its per-slot chance is `1 ÷ total card
 
 ### Choose a donation setup (optional)
 
-Start with no payment account, link an existing charity checkout (including Fundraise Up), or use the [payment provider guide](docs/payment-providers.md) to set up Pledge or Benevity. The included payment planner validates configuration and prepares the widget or allocation handoff locally. It does not connect accounts, take payments, or verify a real donation.
+Start with no payment account, link an existing charity checkout (including Fundraise Up), or use the [payment provider guide](docs/payment-providers.md) to set up Pledge or Benevity. The included payment planner validates configuration and prepares the widget or allocation handoff locally. It does not connect accounts, take payments, or verify a real donation. Confirm any fees, payout timing and receipt eligibility directly with the provider; the five-way preview is not a settlement instruction.
 
 ### Hand the setup to another agent
 
@@ -69,6 +71,10 @@ Install the [Pawprints MCP server](docs/agent-integration.md), then use the prom
 
 See [deployment evidence and rollback](docs/preview-release.md), [Bedrock handoff](docs/bedrock-integration.md), [privacy and data design](docs/accounts-campaigns.md), and the [editable foil-pack asset kit](assets/pawprints-pack/). The repo has no bundled appeal photographs or account secrets. Use the image staging option appropriate to your approved demo assets; do not commit private photos.
 
+## Customize the opening
+
+The live wrapper is generated in `src/sanctuary.js`; card faces and backs use `src/prints.js`. Lighting, foil and movement live in `src/metal.mjs` and `src/rip3d.mjs`; `src/sanctuary.css` styles the shop, story view and recap. The downloadable asset kit is separate. Keep your campaign data outside these files. Test both the WebGL and fallback views after changing the design.
+
 ## Developer checks
 
 ```sh
@@ -77,4 +83,14 @@ node tools/campaign-build-test.mjs
 npm run build
 ```
 
-Browser, database and MCP fixture checks are documented alongside their workflows. Run hosted smoke checks separately; a local test is not proof of OTP email delivery, a production deploy, or a real transfer.
+Optional deeper checks from the repo root, with a default build and local Chromium:
+
+```sh
+npm install --no-save --package-lock=false playwright@1.60.0 @electric-sql/pglite@0.6.3
+npx playwright install chromium
+node tools/shop-browser-test.cjs
+node tools/craft-table-test.cjs
+node backend/test-creator-workspace-v5.mjs
+```
+
+The shop test uses a fixed clock to check anonymous practice after campaign close. The [backend guide](backend/README.md) and [agent guide](docs/agent-integration.md) cover the other fixtures. Run hosted smoke checks separately; a local test is not proof of OTP email delivery, a production deploy, or a real transfer.

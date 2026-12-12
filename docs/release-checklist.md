@@ -1,22 +1,19 @@
 # Source and hackathon release checklist
 
-## Hackathon — verified About page, full Rules still unverified
+## Competition requirements and remaining evidence
 
-[Official Amplify Your Ideas page](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas), checked 2026-12-08:
+[About](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas) · [Official rules](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas?tab=rules). Summary checked December 12, 2026; official terms govern.
 
-- [x] A fresh Pawprints source folder, independent from the earlier pack project.
-- [x] Official Amplify skill installed and used for local Gen 3 configuration.
-- [ ] Capture a fresh agent session using that skill, not just its install log.
-- [ ] Live app on Amplify free tier; signed-out judge-accessible URL verified.
-- [ ] Judge-accessible GitHub source with runnable README, no secrets/private assets.
-- [ ] Demo video under three minutes, showing the actual live data flow.
-- [ ] 500+ word build article covering problem, build, aha moment, resource, lessons and cost.
-- [ ] One category tag selected; animal-welfare fit under Social Good confirmed.
-- [ ] Full Rules read, country eligibility and original/unpublished-work terms verified.
+Submit by **January 15, 2027 at 11:59 p.m. Pacific**. Keep the submission publicly accessible through **February 12, 2027 at 11:59 p.m. Pacific**.
 
-The About page's Social Good brief specifically names underserved communities in education, health or climate resilience. Animal welfare is a plausible social benefit but is not automatically proven eligible by that wording. Do not claim this is settled. The Rules URL currently resolves to About or an error in the research tool; an interactive Rules-tab check remains necessary. No organizer has been contacted.
-
-Published deadline: January 15, 2027 at 11:59 p.m. PST. Use the organizer's stated timezone and aim for daytime submission rather than inventing a local offset.
+- [ ] Verify individual eligibility and one entry per person or team, with at most five people on a team.
+- [ ] Resolve the original, previously unpublished work requirement. The repository and a preview date to December 8. Neither proves when anyone first accessed the app, nor does the event define how a development preview counts. Do not infer eligibility from a new commit, a different URL or a repository creation date.
+- [ ] Validate category fit. Social Good identifies underserved communities in education, health or climate resilience. Animal welfare alone does not establish this fit.
+- [ ] Retain evidence that the official Amplify skill was installed **and used**. The initial commit records a Toolkit install and local setup; see [evidence limits](deployment.md). A configuration file alone is not a session record.
+- [ ] Verify the free tier and capture the final Amplify URL in a fresh signed-out browser. Verify again after campaign close: no signup, payment or timed gate on the free pack. Test all five reveals, story links and recap. Local check: `npm run build && node tools/shop-browser-test.cjs` covers the close and the final minute of availability, not the hosted service.
+- [ ] Confirm the public GitHub commit matches the app, runs from its README, has an OSI-approved license (this repo uses MIT), contains no secrets, and has the necessary permissions for all third-party marks and copyrighted work, including article and video.
+- [ ] Publish a public video under three minutes on a supported platform. Say the competition name aloud and begin its description with `#AWSAmplifyCompetition`.
+- [ ] Prepare the 500+ word build article with app, repository and video links, the problem, implementation, turning point, resource, lessons and cost. Verify links signed out.
 
 ## Source and image handling
 
@@ -36,7 +33,3 @@ The shared footer donation link is general. Individual appeals can contain separ
 ## Evidence to save
 
 Toolkit install/version and a real skill-driven build command; first-source commit; dated sync manifest; local tests and QA screenshots; Amplify plan and deployment result; signed-out live app check; final repo link; actual costs/usage screenshot. Keep account IDs, tokens and private user records out of public proof.
-
-## Verified in the rendered AWS Rules tab on Dec 8, 2026
-
-The [full competition terms](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas?tab=rules) require a public GitHub repo under an OSI-approved license, not just a repo link. The public demo video must mention the competition verbally, start its description with `#AWSAmplifyCompetition`, and avoid uncleared third-party material. Canada is not on the exclusions list. The rules call for original, previously unpublished work and do not explicitly address reuse of private prototype code; this project was independently rebuilt. The Rules tab says January 30, 2027, 11:59 p.m. PT, while the event header/About lists January 15, 2027; the terms also say judging starts January 16. Treat January 15 as the operational cutoff until AWS clarifies. The Social Good category exists, but animal-care discovery is not explicitly named in its About brief. Do not imply AWS has approved this placement.

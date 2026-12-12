@@ -33,7 +33,9 @@ npm test
 npm run build
 ~~~
 
-Omit the final option if donationUrl is null. The staging script matches the selected app and exact HTTPS origin, pins V1–V4 migration hashes, and writes only the normalized campaign to the upload. Files from the review archive are not copied. Do not combine the original hackathon photo option with a new campaign. Test the signed-out site and check the charity name and donation target, no old campaign images/links, and desktop/phone layouts.
+Omit the final option if donationUrl is null. The staging script matches the selected app and exact HTTPS origin, pins V1–V6 migration hashes, and writes only the normalized campaign to the upload. Files from the review archive are not copied. Do not combine the original hackathon photo option with a new campaign. Test the signed-out site and check the charity name and donation target, no old campaign images/links, and desktop/phone layouts.
+
+The V4 preflight below validates the roster format; V5 and V6 also ship for the [creator workspace](creator-workspace.md). Access requires separate owner provisioning.
 
 After explicit review of this preview upload:
 
@@ -42,7 +44,7 @@ aws amplifygen3 deploy --app "$APP" --env preview --config amplify.preview.jsonc
   --logs --profile "$PROFILE" --region "$REGION"
 ~~~
 
-Record real deployment ID, Visit/Monitor URLs and verification. Confirm V1–V4 against that preview branch then use only the approved archive’s deployment-pinned seed. Apply the command printed by V4 preflight; if Docker/Finch is not installed, use `--psql /absolute/path/to/psql` (v16 or later). Do not copy the BC SPCA example seed from the backend runbook into a different charity’s preview. Check backend health, sign in with an approved OTP QA account, order/reveal/replay, verify collection isolation in a second session, and retest signed-out discovery on deployed preview. See the [Amplify backend runbook](../backend/preview/README.md) for commands. Never substitute offline tests for hosted proof.
+Record real deployment ID, Visit/Monitor URLs and verification. Confirm V1–V6 against that preview branch then use only the approved archive’s deployment-pinned seed. Apply the command printed by V4 preflight; if Docker/Finch is not installed, use `--psql /absolute/path/to/psql` (v16 or later). Do not copy the BC SPCA example seed from the backend runbook into a different charity’s preview. Check backend health, sign in with an approved OTP QA account, order/reveal/replay, verify collection isolation in a second session, and retest signed-out discovery on deployed preview. See the [Amplify backend runbook](../backend/preview/README.md) for commands. Never substitute offline tests for hosted proof.
 
 ## 3. Optional native Amplify Bedrock, not part of normal deploy
 
@@ -81,7 +83,7 @@ Convert the approved review archive to the public JSON, with both donation optio
 node tools/prepare-campaign.mjs "$REVIEW_DIR" "$CHARITY_NAME" "$APPROVED_JSON" --donation-url "$APPROVED_URL" --donation-origin "$APPROVED_ORIGIN"
 ~~~
 
-After verifying the staged migrations V1–V4 applied on the same preview database branch, run the offline preflight pinned to the confirmed deployment:
+After verifying the staged migrations V1–V6 applied on the same preview database branch, run the offline preflight pinned to the confirmed deployment:
 
 ~~~sh
 node backend/operator/amplify-preflight.mjs "$REVIEW_DIR" "$APP" "$DEPLOYMENT_ID" "$PROFILE" "$REGION" --v4

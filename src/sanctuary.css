@@ -1,0 +1,101 @@
+#pack:has(.forest-foil)>:not(.forest-foil,.seal),.mini-wrapper:has(.forest-foil)>:not(.forest-foil,.seal),.mini-wrapper:has(.forest-foil)::after{display:none!important}
+:is(#pack,.mini-wrapper)>.forest-foil{position:absolute;inset:auto 0 0;width:100%;height:93%;margin:0;border:0;display:block;border-bottom:clamp(3px,.35em,10px) solid #edbf6a;pointer-events:none}
+.pack-display .preview-wrapper:has(.forest-foil)::before{z-index:1;outline:none}
+#pack:has(.forest-foil) .seal,.mini-wrapper:has(.forest-foil) .seal{position:absolute;top:0;left:0;right:0;height:7.5%;margin:0;z-index:2}
+body[data-screen=rip] #rip-view.game-screen{padding:0;margin:0}
+body[data-screen=rip] #rip-view #deck .active-card{mask-image:none!important;clip-path:none!important}
+#rip-view .stage:has(#deck:is(.dragging,.committing)) :is(#hint,.rip-controls),body:has(#deck:is(.dragging,.committing)) #pack-rail{opacity:0!important;pointer-events:none}
+#rip-view .stage #deck.dragging:not(.disclose) .peek-card .printed{opacity:0}
+#rip-view .stage #deck.last-face .active-card{transform:translateY(var(--pull,0))}
+body[data-screen=rip] #action:focus:not(:focus-visible){outline:none!important}
+body[data-screen=rip] #rip-view .stage #deck{overflow:visible}
+body[data-screen=rip] #rip-view .stage:has(.woodland){background:#03151a;isolation:isolate}
+.woodland{position:absolute;inset:-1px -16px;z-index:-1;pointer-events:none;background:linear-gradient(#0002,transparent 38%,#05181a0a 61%,#020d16be 88%),radial-gradient(ellipse,#02191a05 30%,#01090e85 95%),var(--vista) center / 100% 100% no-repeat;transform:translateX(var(--breeze,0))}
+.woodland i{position:absolute;width:3px;height:3px;border-radius:50%;background:#ffdf9d;box-shadow:0 0 7px 2px #ffac4fa9;animation:drift 5s infinite both;opacity:0}
+.woodland i:nth-child(even){width:1.5px;height:1.5px;background:#b0ffe8;box-shadow:0 0 5px 1px #5bdacc}
+@keyframes drift{0%,100%{opacity:0}46%{opacity:.75;transform:translate(-15px,-35px)}100%{transform:translate(4px,-70px)}}
+.woodland~.table-surface,.stage:has(.woodland) .table-surface{display:none}
+#rip-view .stage #hint{font-weight:500;letter-spacing:.01em;color:#fff6e6;text-shadow:0 2px 5px #021216}
+#rip-view .stage .rip-controls{margin-top:6px}
+#rip-view .stage .rip-controls :is(#action,#flip){border:1px solid #c2d7cf45;background:#09202b94;border-radius:40px;text-decoration:none;min-height:44px;font:600 13px/1.2 var(--paw-ui);padding:8px 18px;color:#ffe1a1}
+#rip-view .stage .rip-controls :is(#action,#flip):focus-visible{outline:2px solid #ffda98;outline-offset:2px}
+#rip-view .stage .rip-controls :is(#action,#flip):hover:not(:disabled){background:#1c3942;border-color:#ffd3819a}
+#rip-view .stage[data-rip3d=ready]:has(#pack.peeling) .rip-controls{opacity:0}
+#rip-view .stage #deck::before{text-shadow:0 1px 6px #000;font-size:13px}
+body[data-screen=rip] #pack-rail{transition:opacity .17s}
+body[data-screen=rip]:has(#pack.opening,#deck.arriving) #pack-rail{opacity:0;pointer-events:none}
+@media(max-aspect-ratio:1/1){.woodland{background-size:100% 100%,100% 100%,135% 99%;background-position:center}}
+@media(prefers-reduced-motion:reduce){.woodland i{animation:none}}
+body[data-screen=rip] #rip-view .stage:has(>#recap:not([hidden])) .woodland{opacity:.53}
+#rip-view .stage #deck~#hint{color:#fffbf0}
+#inspect[open] #detail #inspect-flip{color:#ffedc4;background:#061920b8;border:1px solid #a4b2af75;border-radius:36px;padding-inline:20px;text-decoration:none}
+#inspect[open] .story-copy{background:linear-gradient(125deg,#153c3ec9,#061d26db);border:1px solid #ffdf903d}
+#rip-view .stage #recap #split{color:#ffedc9;text-shadow:0 1px 4px #020c12}
+#rip-view .stage #recap #amounts :is(b,small){color:#ffce77}
+#rip-view .stage #recap #split p{color:#e2efe7}
+#rip-view .stage #recap #grid .printed:hover{outline-color:#ffdda1}
+body:is([data-screen=shop],[data-screen=checkout]):has(.forest-foil){
+ --table-muted:#ceded9;
+ background:radial-gradient(ellipse 78% 84% at 28% 26%,#12373d,#071f27 73%,#03151a);
+}
+body:is([data-screen=shop],[data-screen=checkout]):has(.forest-foil) .game-header{background:#05171dea}
+body:has(.forest-foil) .shop-preview::before{background:var(--vista) center/100% 100% no-repeat;opacity:.96;mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,black 61%,transparent 100%);inset:-12% -6% -12%}
+body:has(.forest-foil) .shop-preview::after{content:none}
+body:has(.forest-foil) :is(#shop-view,#checkout-view) .field-art{opacity:.12}
+body:has(.forest-foil) .pack-display .preview-wrapper{transform:perspective(80cqw) rotateY(-6deg) rotateZ(1.4deg)}
+body:has(.forest-foil) .pack-display .sample-left{left:5.3%}
+body:has(.forest-foil) .pack-display .sample-right{right:5.3%}
+body:has(.forest-foil) .pack-display .preview-wrapper::before{
+  background:linear-gradient(112deg,#0000 25%,#fff9ce2b 38%,#ffffda3b 39%,#fffac013 49%,transparent 51%) 140% 0/260% 100%;
+  animation:gild 7s ease-in-out infinite;
+}
+body:has(.forest-foil) .pack-display .preview-wrapper::after{
+ display:block!important;height:2.8cqw;box-shadow:inset 0 1px 3px #5c290a96;
+}
+body:has(.forest-foil) .pack-display .preview-wrapper .seal{height:5.9%}
+body:has(.forest-foil) #shop-view .landing-standings{border-color:#95a79756}
+body:has(.forest-foil) #shop-view .landing-clock{border-color:#ffca7138}
+body:has(.forest-foil) #shop-view .quantity-stepper{background:#00151e80}
+body:has(.forest-foil) #shop-view #money-info summary{display:grid;place-items:center;width:30px;height:30px}
+body:has(.forest-foil) #shop-view #money-info summary::after{content:"";position:absolute;inset:-7px}
+@keyframes gild{0%,15%{background-position:135% 0}42%,100%{background-position:-25% 0}}
+@media(prefers-reduced-motion:reduce){body:has(.forest-foil) .pack-display .preview-wrapper::before{animation:none}}
+@media(max-width:740px){body:has(.forest-foil) .shop-preview::before{inset:-5% 0 -5%;mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,black 63%,transparent 100%)}}
+#rip-view .stage #deck.last-face.committing .active-card{transform:translateY(8.2%) scale(.8)}
+#rip-view .stage #deck .peek-card{overflow:hidden}
+body[data-screen=collection]:has(.forest-foil){
+ color:#fff1d7;background:#03151a;
+}
+body[data-screen=collection]:has(.forest-foil)::before{position:fixed;content:"";inset:0;z-index:0;pointer-events:none;background:linear-gradient(#02141b86,#081b23b3 55%,#02141bde),var(--vista) center/cover no-repeat}
+body[data-screen=collection]:has(.forest-foil) #rip-view{position:relative;z-index:1}
+body[data-screen=collection]:has(.forest-foil) .game-header{background:#041a20;position:relative;z-index:5;border-bottom:1px solid #fff5bc26}
+body[data-screen=collection]:has(.forest-foil) #rip-view #recap{color:#fff7e4}
+body[data-screen=collection] #recap #recap-title{color:inherit}
+body[data-screen=collection]:has(.forest-foil) #recap-label{color:#ffda8f}
+body[data-screen=collection]:has(.forest-foil) #grid .locked-print{
+ color:#c9d8cc;font:400 clamp(26px,2vw,38px)/1 var(--paw-display);
+ background:radial-gradient(ellipse 53% 47%,#12343ce0 31%,#09222ce0 48%,transparent 49%),
+ repeating-radial-gradient(ellipse at center,#d8c8852e 0 1px,transparent 1px 6px),#0a232ce0;
+ border:1px solid #ebdc9c52;box-shadow:inset 0 0 0 5px #09242d,inset 0 0 0 6px #f4de9c38,0 12px 25px #010b1270;
+}
+body[data-screen=collection]:has(.forest-foil) #grid :is(.print-slot small,.printed){color:#ffdf92}
+body[data-screen=collection]:has(.forest-foil) #grid .printed{box-shadow:0 4px 0 #20150b,0 9px 30px #02091094}
+body[data-screen=collection]:has(.forest-foil) #grid .printed:is(:hover,:focus-visible){outline:2px solid #ffda92;outline-offset:4px}
+body[data-screen=collection]:has(.forest-foil) #recap .campaign-profile-line{border-color:#ddc5883d;color:#d3e1d7}
+body[data-screen=collection]:has(.forest-foil) #recap .campaign-profile-line strong{color:#ffdf98}
+#recap #grid .printed{position:relative}
+#recap:not(.dealing) #grid .printed::after,.inspect-flight .inspect-turn .printed:after{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:linear-gradient(111deg,transparent 35%,#fff9ed24 45%,#f8feff46 48%,#ffebc521 50%,transparent 56%);
+ background-size:280% 100%;background-position:145% center;mix-blend-mode:screen;
+}
+@media(prefers-reduced-motion:no-preference){
+ #recap #grid .printed:is(:hover,:focus-visible)::after,.inspect-flight .inspect-turn .printed:after{animation:special .82s ease 1 both}
+ @keyframes special{from{background-position:140% center}to{background-position:-45% center}}
+}
+/* Keep full organisation names available to readers, even on narrow screens. */
+body[data-portable] .game-header .logo{min-width:0;flex-shrink:1;max-width:36%;overflow-wrap:anywhere}
+@media(max-width:740px){
+  body[data-portable] .game-header .logo{font-size:0;gap:0;min-height:44px}
+  body[data-portable] .game-header .logo svg{display:block;width:35px;height:35px}
+}

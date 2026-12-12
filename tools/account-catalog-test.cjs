@@ -175,7 +175,12 @@ async function validCatalog(page,gateway,fixture) {
       assert.match(detail,/care\.example\.org/i);
       assert.equal(await page.getAttribute('#detail a[href]','href'),card.source_url);
       await page.click('#share-detail');
-      assert.equal(await page.evaluate(()=>window.testShare),card.source_url);
+      const expected = new URL(page.url());
+      expected.search = '';
+      expected.hash = '';
+      expected.searchParams.set('edition', card.campaign_id);
+      expected.searchParams.set('card', card.card_id);
+      assert.equal(await page.evaluate(()=>window.testShare),expected.href);
       await shot(page,'inspector');
       await page.click('#close');
       await page.waitForSelector('#inspect',{state:'hidden'});

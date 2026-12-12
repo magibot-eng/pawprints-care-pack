@@ -73,7 +73,12 @@ async function inspect(page,face,card,expected,story){
   await page.waitForSelector('#inspect[open]');
   assert.equal(await printDigest(page.locator('#detail .printed img')),expected);
   assert.equal(await page.textContent('#pet-name'),card.pet_name);
-  assert.equal(await page.textContent('#detail .story-copy p:not(.eyebrow)'),story);
+  // One imported excerpt ends mid-list. Only its displayed copy is condensed;
+  // the original bytes and article URL must remain untouched in the catalog.
+  const expectedText=card.source_url==='https://medical.spca.bc.ca/animal/1613/' && story.endsWith('his legs, and…')
+    ?'Figaro jumped into a tub of boiling water and suffered severe burns to all four paws and his legs.'
+    :story;
+  assert.equal(await page.textContent('#detail .story-copy p:not(.eyebrow)'),expectedText);
   assert.equal(await page.getAttribute('#detail a[href]','href'),card.source_url);
   await page.click('#close');
   await page.waitForSelector('#inspect',{state:'hidden'});

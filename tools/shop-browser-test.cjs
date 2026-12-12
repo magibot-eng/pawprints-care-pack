@@ -33,7 +33,7 @@ async function run(browser, width, scenario, date) {
     await page.goto(entry);
     await scenario(page);
     assert.deepEqual(errors, []);
-    console.log(width, scenario.name, 'passed');
+    console.log(width, scenario.name, date.toISOString(), 'passed');
   } finally { await context.close(); }
 }
 
@@ -454,6 +454,10 @@ async function sampleStandings(p) {
       await run(browser, width, legacyPacks, open);
       await run(browser, width, sampleStandings, closed);
       await run(browser, width, signedOutPractice, closed);
+      // Campaign close and final minute of the judging window, Pacific time.
+      for (const boundary of ['2026-12-18T08:00:00Z', '2027-02-13T07:59:59Z']) {
+        await run(browser, width, signedOutPractice, new Date(boundary));
+      }
       await run(browser, width, orderAndResume, open);
       await run(browser, width, purchaseDuringReveal, open);
     }

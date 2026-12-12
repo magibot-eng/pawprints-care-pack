@@ -1,3 +1,4 @@
+import {press} from './metal.mjs';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
@@ -15,7 +16,6 @@ function start(){
     renderer.outputColorSpace=T.SRGBColorSpace;
     renderer.toneMapping=T.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.11;
-    renderer.localClippingEnabled=true;
   }catch{return;}
   const canvas=renderer.domElement;
   canvas.className='rip3d-canvas';canvas.setAttribute('aria-hidden','true');canvas.tabIndex=-1;
@@ -49,7 +49,6 @@ function start(){
   const film=new T.Group();scene.add(film);
   const cards=new T.Group();scene.add(cards);
   const seam=new T.Group();frame.add(seam);
-  const plateClip=new T.Plane(new T.Vector3(0,1,0),99999);
 
   function panelTexture(draw,w=512,h=768){
     const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -96,7 +95,8 @@ function start(){
       g.fillStyle=x%4===0?'#d1ffe147':x%4===1?'#001d1f9c':'#0e332033';g.fillRect(edge+x,0,1,h);
     }
     g.strokeStyle='#e1af607c';g.lineWidth=2;rrect(g,27,31,w-54,h-113,11);g.stroke();
-    if(isBack){
+    if(window.pawFoil&&fig&&!isBack){g.drawImage(fig,0,0,w,h);}
+    else if(isBack){
       if(portable){
         if(fig)g.drawImage(fig,w*.35,h*.325,w*.30,h*.22);
         line(g,'STORY PACK',w*.5,h*.62,36,paper,'Georgia');line(g,'FIVE STORIES',w*.5,h*.705,14,'#e6cda7');
@@ -117,14 +117,14 @@ function start(){
       line(g,caption,w*.5,h*.695,19,'#f7e3b4');g.restore();
     }
     // Match the gold lower weld visible on the shop pack.
-    const crimp=g.createLinearGradient(0,h-53,0,h);
+    const crimp=g.createLinearGradient(0,h-95,0,h);
     for(const [t,c] of [[0,'#98602d'],[.2,'#f1ca78'],[.6,'#c99b48'],[.92,'#ffdf90'],[1,'#855526']])crimp.addColorStop(t,c);
-    g.fillStyle=crimp;g.fillRect(0,h-53,w,53);
-    for(let x=1;x<w;x+=5){g.fillStyle=x%2?'#fff5be55':'#56351c66';g.fillRect(x,h-53,2,53);}
+    g.fillStyle=crimp;g.fillRect(0,h-95,w,95);
+    for(let x=1;x<w;x+=5){g.fillStyle=x%2?'#fff5be55':'#56351c66';g.fillRect(x,h-95,3,95);}
   }
-  const wrapperFront=panelTexture((g,w,h)=>drawWrapper(g,w,h,false));
+  const wrapperFront=panelTexture((g,w,h)=>drawWrapper(g,w,h,false),1000,1400);
   const wrapperBack=panelTexture((g,w,h)=>drawWrapper(g,w,h,true));
-  if(petURL)loadImage(petURL,im=>{drawWrapper(wrapperFront.g,wrapperFront.w,wrapperFront.h,false,im);wrapperFront.tex.needsUpdate=true;if(portable){drawWrapper(wrapperBack.g,wrapperBack.w,wrapperBack.h,true,im);wrapperBack.tex.needsUpdate=true;}dirty();});
+  if(petURL)loadImage(window.pawFoil||petURL,im=>{drawWrapper(wrapperFront.g,wrapperFront.w,wrapperFront.h,false,im);wrapperFront.tex.needsUpdate=true;if(portable){drawWrapper(wrapperBack.g,wrapperBack.w,wrapperBack.h,true,im);wrapperBack.tex.needsUpdate=true;}dirty();});
   const seamArt=panelTexture((g,w,h)=>{
     const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#7e5427');gr.addColorStop(.2,'#f2d387');gr.addColorStop(.51,'#d7a64f');gr.addColorStop(.82,'#ffe0a0');gr.addColorStop(1,'#6c461f');g.fillStyle=gr;g.fillRect(0,0,w,h);
     for(let x=2;x<w;x+=8){g.fillStyle=x%3?'#80542042':'#fff2bc66';g.fillRect(x,1,3,h-3);}
@@ -164,11 +164,11 @@ function start(){
     return new T.MeshPhysicalMaterial({map,color:0xffffff,roughness:.51,metalness:.12,clearcoat:.48,clearcoatRoughness:.33,...opts});
   }
   const wrapW=197,wrapH=289,seamH=20,bodyH=wrapH-seamH,cardW=186,cardH=260;
-  const softMat=lit(wrapperFront.tex,{roughness:.41,metalness:.60,clearcoat:.25,envMapIntensity:.68});
+  const metal=press(),softMat=metal.material(wrapperFront.tex,3);
   const rearMat=lit(wrapperBack.tex,{roughness:.4,metalness:.52,clearcoat:.7});
   const metalEdge=lit(null,{color:0xb6c3a5,metalness:.83,roughness:.35});
   // Keep the directional instruction readable at every light angle.
-  const seamMat=new T.MeshBasicMaterial({map:seamArt.tex,toneMapped:false,side:T.DoubleSide});
+  const seamMat=metal.material(seamArt.tex,4);
   // Two separate skins leave an actual open pocket. The front bows out between
   // the seals and the rear lip remains behind the sliding card throughout.
   function skin(side){
@@ -176,11 +176,13 @@ function start(){
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),y=p.getY(i),u=x/wrapW+.5,v=y/bodyH+.5;
       const edge=Math.min(u,1-u),end=Math.min(v,1-v);
-      const fullness=Math.min(1,edge*10,end*18);
-      const folds=(Math.sin(u*57+v*7)+.48*Math.sin(u*88-v*13))*
-        (.18+.82*Math.exp(-end*13))*(.4+Math.exp(-edge*16));
-      const lip=v===1?-.6+1.2*Math.sin(91*u)+.38*Math.sin(223*u):0;
-      const z=side*(4.5+fullness*(2.4+2*Math.sin(Math.PI*u))+folds);
+      const weld=Math.min(1,end*16),sideSeal=Math.min(1,edge*26);
+      const pillow=Math.sqrt(Math.max(0,1-(u*2-1)**2))*Math.min(weld,sideSeal);
+      const fan=Math.sin(105*edge+end*49+3*Math.sin(60*end))+Math.sin(146*edge-82*end);
+      const crease=Math.exp(-end*20)*(.5*Math.sin(125*u+v*2)+.64*fan)+
+        Math.exp(-edge*22)*(.27*Math.sin(u*202-v*8)+.47*Math.cos(34*v+u*61))+.019*Math.sin(70*u+v*14);
+      const lip=0;
+      const z=side*(4+pillow*6.3+crease);
       p.setXYZ(i,x,y+lip,z);
     }
     g.computeVertexNormals();return g;
@@ -192,7 +194,7 @@ function start(){
   const mainBody=new T.Group();mainBody.add(rear,rearLip,surface);
   mainBody.position.y=-seamH*.5;frame.add(mainBody);
   function seamMesh(){
-    const g=new T.PlaneGeometry(wrapW,21,64,5);
+    const g=new T.PlaneGeometry(wrapW,22,156,9);
     const mesh=new T.Mesh(g,seamMat);
     mesh.userData.origin=g.attributes.position.array.slice();
     return mesh;
@@ -489,15 +491,15 @@ function start(){
   const cardCore=new T.ExtrudeGeometry(rounded(cardW,cardH,7),{depth:1.6,bevelEnabled:true,bevelSegments:2,bevelSize:.72,bevelThickness:.75,curveSegments:6});
   cardCore.translate(0,0,-.8);
   const cardGeo=face(cardW,cardH,7);
-  const edgeMat=lit(null,{color:0xe6d2b2,metalness:.27,roughness:.50,clippingPlanes:[plateClip]});
+  const edgeMat=lit(null,{color:0xe6d2b2,metalness:.27,roughness:.50});
 
-  const printed=map=>new T.MeshBasicMaterial({map,color:0xffffff,toneMapped:false,clippingPlanes:[plateClip]});
+  const printed=(map,tier=0)=>metal.material(map,tier);
   const cardBackMat=printed(backArt),frontMaterials=new Map();
   // A case can occur more than once and its server finish may differ from
   // the catalog. Cache the actual print, never infer a future cloud position.
   function materialFor(src){
     if(!src)return cardBackMat;
-    if(!frontMaterials.has(src))frontMaterials.set(src,printed(printTexture(src)));
+    if(!frontMaterials.has(src))frontMaterials.set(src,printed(printTexture(src),src.includes("data-finish%3D%22iridescent")?2:src.includes("data-finish%3D%22brass")?1:0));
     return frontMaterials.get(src);
   }
   function syncPrints(){
@@ -515,26 +517,17 @@ function start(){
   }
   window.addEventListener('paw:draw',syncPrints);
   syncPrints();
-  const foilMask=panelTexture((g,w,h)=>{
-    g.fillStyle='black';g.fillRect(0,0,w,h);
-    // Only the pressed rim and the narrow rule catch the moving light.
-    g.strokeStyle='white';g.lineWidth=10;rrect(g,6,6,w-12,h-12,12);g.stroke();
-    g.fillStyle='white';g.fillRect(33,579,192,2);g.fillRect(275,579,192,2);
-  },500,700).tex;foilMask.colorSpace=T.NoColorSpace;
-  const foilGlint=lit(null,{color:0xeedccd,roughness:.25,metalness:.79,clearcoat:.92,
-    iridescence:.12,iridescenceIOR:1.38,iridescenceThicknessRange:[110,355],envMapIntensity:1.25,
-    alphaMap:foilMask,transparent:true,opacity:.46,depthWrite:false,clippingPlanes:[plateClip]});
   function makeCard(){
-    const base=new T.Group(),front=new T.Mesh(cardGeo,cardBackMat),foil=new T.Mesh(cardGeo,foilGlint),back=new T.Mesh(cardGeo,cardBackMat),middle=new T.Mesh(cardCore,[noCap,edgeMat]);
-    front.position.z=1.93;foil.position.z=2.02;foil.visible=false;back.position.z=-1.93;back.rotation.y=Math.PI;
-    base.add(middle,front,foil,back);cards.add(base);return {base,front,foil};
+    const base=new T.Group(),front=new T.Mesh(cardGeo,cardBackMat),back=new T.Mesh(cardGeo,cardBackMat),middle=new T.Mesh(cardCore,[noCap,edgeMat]);
+    front.position.z=1.93;back.position.z=-1.93;back.rotation.y=Math.PI;
+    base.add(middle,front,back);cards.add(base);return {base,front};
   }
   const stack=Array.from({length:4},makeCard);
   const next=makeCard(),current=makeCard();
   const polish=new T.Mesh(cardGeo,new T.MeshBasicMaterial({map:reflection,color:0xb0e6ff,
     blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
   polish.position.z=-2.1;polish.rotation.y=Math.PI;polish.visible=false;current.base.add(polish);
-  let revealAt=-9999,arrivalNode=null;
+  let exposed=null,dropAt=0,revealAt=-9999,arrivalNode=null;
   let w=0,h=0,raf=0,visible=true,stopped=false,pointerX=0,pointerY=0,targetX=0,targetY=0;
   let secure=false,lastTime=-1,phase='idle',phaseAt=-9999,oldIndex=-1,firstSeen=-9999,detachedAt=-9999,lastPull=0,turn=0;
   let seamX=0,seamY=0,peelProgress=0,releaseProgress=0;
@@ -661,11 +654,17 @@ function start(){
     for(let i=0;i<p.count;i++){
       const x=O[i*3],y=O[i*3+1],u=x/wrapW+.5;
       const f=progress>.001?clamp((u-cut)/progress,0,1):0;
-      const load=f*f*(3-2*f);
-      const coil=Math.sin(f*Math.PI)*progress;
-      // Roll the freed ribbon towards the viewer. Its end follows the pointer
-      // while the yet-unbroken part remains flush with the crimp.
-      p.setXYZ(i,x+dx*load+coil*12,y+load*(dy+progress*5)+coil*(29+y*.32),49*coil+load*progress*10);
+      // Pivot the freed foil in a half loop around the advancing tear.
+      // The uncut part never moves. UV 1 stays on the cursor, with the
+      // lightweight foil arcing toward the camera and then unwinding.
+      const curl=Math.sin(Math.PI*f),press=Math.sin(Math.PI*f*.5);
+      const twist=Math.min(1,progress*5)*press*(2.65+.48*Math.sin(5*f));
+      const bend=progress*curl;
+      const z=progress*15*f+34*bend*f+y*Math.sin(twist);
+      const xx=x+dx*f+59*bend*(1.1+.20*Math.cos(2.76*f))+.22*y*Math.sin(twist);
+      const yy=dy*press+30*bend*(2.04*f+.21)-7*progress*Math.sin(2*Math.PI*f)+y*Math.cos(twist);
+      const crinkle=.32*Math.sin(210*u+2*f+0.11*y);
+      p.setXYZ(i,xx,yy-.23*crinkle,z+crinkle);
     }
     p.needsUpdate=true;mesh.geometry.computeVertexNormals();
     mesh.rotation.set(0,0,0);
@@ -680,6 +679,24 @@ function start(){
       const heat=Math.min(1,progress*3.8);
       tearTip.position.set((cut-.5)*wrapW,lip+.5,6.4);tearTip.scale.setScalar(19+7*heat);
       tearTip.material.opacity=.52+heat*.36;
+    }
+  }
+  function crest(size,x,y,ms,finish){
+    if(ms<0||ms>665||finish===finishes.standard)return;
+    const holo=finish===finishes.foil;
+    const t=ms/665,open=ease(t*1.5),gain=smooth(t/.09)*(1-smooth((t-.3)/.70));
+    const count=holo?12:9;
+    for(let i=0;i<count;i++){
+      const angle=2*Math.PI*(i/count+.025*open)+.18;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      const col=holo?prism[(i+Math.floor(t*2))%prism.length]:i%2?0xffb532:0xffe4a8;
+      const a=gain*(.35+.65*hash(44+i));
+      const u=x+c*size*(.45+.36*open),v=y+s*size*(.65+.30*open);
+      behind(u,v,size,size*.68,size*.032,col,.64*a,angle);
+      behind(u,v,size,size*.99,size*.14,col,.40*a,angle);
+      const k=1+(.18*t),gx=(u-x)*k+x,gy=(v-y)*k+y;
+      shine(gx,gy,-14,size*.09,size*.11,col,a);
+      shine(gx,gy,-14,size*.12,3,0xfff8e1,a);shine(gx,gy,-14,3,size*.16,0xfff8e1,a);
     }
   }
   function draw(now){
@@ -697,11 +714,13 @@ function start(){
       const settle=1-Math.exp(-dt*13);
       const perFrame=a=>1-Math.pow(1-a,dt*60);
       pointerX=lerp(pointerX,targetX,settle);pointerY=lerp(pointerY,targetY,settle);
+      const wind=Math.round(pointerX*12)+'px';
+      if(stage.style.getPropertyValue('--breeze')!==wind)stage.style.setProperty('--breeze',wind);
       pocket.position.x=pointerX*200-55;pocket.position.y=-pointerY*130+110;
       const active=deck.querySelector('.active-card'), index=active&&!deck.hidden?Number(active.dataset.card):-1;
       if(active&&active!==arrivalNode){
         current.front.material=materialFor(active.querySelector('.face img')?.src);
-        next.front.material=materialFor(deck.querySelector('.peek-card .printed img')?.src);
+        exposed=materialFor(deck.querySelector('.peek-card .printed img')?.src);
         if(pending)return;
       }
       const opening=wrapper.classList.contains('opening');
@@ -750,24 +769,25 @@ function start(){
       // Wait for the DOM card even on a throttled frame. The open sleeve
       // stays put until there is a loaded card to slide out of it.
       const emerging=index===0&&age<950;
-      const slide=emerging?smooth(age/375):0;
+      const slide=emerging?(smooth(age/530)*.71+smooth((age-280)/270)*.29):0;
+      const compress=emerging?1-.19*smooth(age/220):1;
       // Ease separately into and out of the edge hold, rather than sweeping
       // through the one frame where the printed stock is almost edge-on.
-      const rotate=emerging ? .5*smooth((age-490)/145)+.5*smooth((age-735)/195):1;
-      const settleCard=emerging?smooth((age-390)/560):1;
-      const firstEffect=index===0&&age<1280;
+      const rotate=emerging ? .5*smooth((age-510)/155)+.5*smooth((age-735)/195):1;
+      const settleCard=emerging?smooth((age-360)/585):1;
+      const firstEffect=index===0&&age<1440;
       const effectAge=firstEffect?age:now-revealAt;
-      const effect=(firstEffect||effectAge<560)&&!dragging&&!commit;
+      const effect=(firstEffect||effectAge<720)&&!dragging&&!commit;
       used=0;flakes.count=0;polish.visible=false;
       const widthAtOpen=rememberedSize.x*wrapW,heightAtOpen=rememberedSize.y*wrapH;
       const insideWidth=Math.min(widthAtOpen*.91,heightAtOpen*.87*5/7);
-      const rise=Math.max(0,Math.min(45,h*.5-openOrigin.y-insideWidth*.7-64));
-      frame.visible=full||(emerging&&age<380);
+      const rise=Math.max(0,Math.min(103,h*.5-openOrigin.y-insideWidth*.7*.81-48));
+      frame.visible=full||(emerging&&age<555);
       film.visible=false;cards.visible=index>=0&&(!emerging||age>=0);
       tearTrace.visible=tearTip.visible=false;
       if(frame.visible){
-        frame.scale.set(rememberedSize.x,rememberedSize.y,1);
-        frame.position.set(openOrigin.x,openOrigin.y-slide*(heightAtOpen*.5+h*.5+openOrigin.y+24),0);
+        frame.scale.set(rememberedSize.x*compress,rememberedSize.y*compress,1);
+        frame.position.set(openOrigin.x,openOrigin.y-slide*(heightAtOpen*.44+h*.5+openOrigin.y+24),0);
         if(shut){
           if(!peeling)frame.rotation.set(-.035-pointerY*.065,-.075+pointerX*.10,.025);
           const read=k=>parseFloat(wrapper.style.getPropertyValue(k))||0;
@@ -778,9 +798,9 @@ function start(){
           if(peelProgress<.001)peelProgress=0;
         }else{
           const straighten=1-smooth(elapsed/220);
-          frame.rotation.set(releaseTilt.x*straighten,releaseTilt.y*straighten,releaseTilt.z*straighten);
+          frame.rotation.set(releaseTilt.x*straighten,releaseTilt.y*straighten,releaseTilt.z*straighten-.064*slide*slide);
         }
-        seam.position.set(0,wrapH/2-seamH/2,7);
+        seam.position.set(0,wrapH/2-seamH/2,10);
         seam.visible=shut||elapsed<140;
         const mouth=shut?0:smooth((elapsed-72)/155)*(1-smooth((slide-.44)/.55));
         openLip(mouth);
@@ -820,22 +840,28 @@ function start(){
       if(releaseShape&&elapsed>=140&&elapsed<600){
         const f=(elapsed-140)/460;
         film.visible=true;
-        film.position.set(releasePosition.x-(w*.53+90)*f,releasePosition.y+138*f-240*f*f,releasePosition.z+45*f);
+        film.position.set(releasePosition.x-(w*.53+90)*f,releasePosition.y-36*f-214*f*f,releasePosition.z+45*f);
         film.scale.copy(releaseScale);
         releaseEuler.set(f*5.8,f*3.4,f*4.7);
         releaseSpin.setFromEuler(releaseEuler);film.quaternion.copy(releaseRotation).multiply(releaseSpin);
         crumple(f);
       }
+      metal.light(pointerX,pointerY,effect?effectAge-(firstEffect?735:0):-1,shut?peelProgress:0);
       let turning=false;
       if(index>=0){
         const rect=localRect(deck);
         const drop=parseFloat(deck.style.getPropertyValue('--pull'))||0;
-        lastPull=lerp(lastPull,drop,commit?perFrame(.58):dragging?perFrame(.79):settle);
+        const handoff=index===4&&commit?smooth((now-phaseAt)/210):0;
+        // The fifth card lands in the same rectangle used by spreadOrigin
+        // before the HTML grid takes over. Other cards continue past the frame.
+        const destination=index===4?rect.height*.082:h*.5+rect.y+rect.height*.5+34;
+        lastPull=commit?lerp(dropAt,destination,smooth((now-phaseAt)/210)):
+          dragging?drop:lerp(lastPull,0,perFrame(.34));
         if(!dragging&&!commit&&lastPull<.25)lastPull=0;
-        // The final pull leads to the spread. Recede towards it with the whole
-        // outline intact. There is no underlying card or pocket to clip against.
-        const finalPull=index===4&&lastPull>0;
-        plateClip.constant=!finalPull&&(dragging||commit||lastPull>1)?-rect.y+rect.height*.5+1:99999;
+        if(!commit)dropAt=lastPull;
+        // Never slice the front at its original bottom edge. Below the
+        // reversible threshold only the reverse print can appear.
+        next.front.material=exposed&&(commit||lastPull>=rect.offsetH*.22)?exposed:cardBackMat;
         const sx=rect.offsetW/cardW,sy=rect.offsetH/cardH;
         const flipped=active.classList.contains('flipped');
         const target=flipped?Math.PI:0;
@@ -846,7 +872,7 @@ function start(){
         const finish=finishes[deck.dataset.finish]||finishes.standard;
         // Stabilize the card relative to the camera through the edge hold.
         const follow=emerging?smooth((age-780)/170):1;
-        const tiltX=-pointerY*.062*follow,tiltY=pointerX*.096*follow;
+        const tiltX=-pointerY*.062*follow*(1-handoff),tiltY=pointerX*.096*follow*(1-handoff);
         const kick=!firstEffect&&effect ? .045*Math.sin(Math.PI*clamp(effectAge/380,0,1)) : 0;
         const clearance=(Math.abs(Math.sin(turn))+kick)*rect.offsetW*.52;
         const depth=-12-clearance;
@@ -860,13 +886,11 @@ function start(){
           s.rotation.set(tiltX,tiltY,-.012*(i+1));
         }
         next.base.visible=!emerging&&peeking;
-        next.foil.visible=byId.get(deck.dataset.nextCase)?.s.tone==='rose';
         next.base.scale.set(sx,sy,1);next.base.position.set(rect.x,rect.y,depth);
         next.base.rotation.set(tiltX,tiltY,0);
-        current.foil.visible=finish!==finishes.standard;
         // The back stays between the two skins, aligned with the pocket until
         // the entire mouth has cleared its bottom. Only then can the card turn.
-        const lift=emerging?smooth(age/355):1;
+        const lift=emerging?smooth(age/310):1;
         const insideY=openOrigin.y-seamH*rememberedSize.y*.5;
         const cy=lerp(insideY+rise*lift,rect.y,settleCard);
         // Compensate off-axis perspective so the bevel, not the full face,
@@ -874,18 +898,21 @@ function start(){
         const edgeHold=emerging?smooth((age-515)/115)*(1-smooth((age-735)/110)):0;
         const angle=Math.PI*(1-rotate)+turn+edgeHold*(.035-Math.atan2(rect.x,cameraZ));
         current.base.position.set(lerp(openOrigin.x,rect.x,settleCard),cy,0);
-        current.base.scale.set(lerp(insideWidth/cardW,sx,settleCard),lerp(insideWidth*1.4/cardH,sy,settleCard),1);
-        const rock=emerging?smooth((age-374)/86)*(1-smooth((age-477)/135)):0;
+        current.base.scale.set(lerp(compress*insideWidth/cardW,sx,settleCard),lerp(compress*insideWidth*1.4/cardH,sy,settleCard),1);
+        const rock=emerging?smooth((age-414)/66)*(1-smooth((age-477)/135)):0;
         current.base.rotation.set(tiltX*settleCard+rock*.065,tiltY*settleCard+rock*.16+kick,rock*.036);
-        if(finalPull){
-          const amount=clamp(lastPull/(rect.offsetH||1),0,.22);
-          current.base.scale.multiplyScalar(1-amount);
-          current.base.position.y-=amount*rect.offsetH*.41;
-          current.base.rotation.x-=amount*.38;
-          current.base.rotation.z-=amount*.10;
-        }else current.base.translateY(-lastPull);
+        current.base.translateY(-lastPull);
+        if(lastPull>1){
+          const bend=Math.min(lastPull/rect.offsetH,1)*(1-handoff);
+          current.base.rotation.z-=bend*.045;
+          // Tip the lower edge out towards the viewer without cutting the
+          // back of the moving stock through the deck beneath it.
+          current.base.rotation.x-=bend*.105;
+          current.base.position.z+=rect.offsetH*.054*bend;
+        }
+        if(handoff>0)current.base.scale.multiplyScalar(1-handoff*.2);
         current.base.rotateY(angle);
-        if(effect)cardLight(rect,finish,effectAge,firstEffect);
+        if(effect){cardLight(rect,finish,effectAge,firstEffect);crest(rect.offsetW,rect.x,rect.y,effectAge-(firstEffect?735:0),finish);}
         polish.visible=emerging&&age>120&&age<640;
         if(polish.visible){
           reflection.offset.x=lerp(.78,-.78,smooth((age-125)/510));
@@ -896,9 +923,6 @@ function start(){
           (1-smooth((effectAge-(firstEffect?750:100))/260)):0;
         pocket.color.setHex(finish.core);
         pocket.intensity=32000+glint*145000;
-        foilGlint.color.setHex(finish.accent);
-        foilGlint.iridescence=finish===finishes.foil ? .88 : .09;
-        foilGlint.opacity=.26+.12*Math.abs(pointerX)+glint*.33;
       }else{
         pocket.color.setHex(0xfff4d2);pocket.intensity=32000+85000*peelProgress;
       }

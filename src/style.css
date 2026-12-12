@@ -23,9 +23,8 @@
    Each is clipped against the reveal aperture, so neither can spill into controls. */
 #deck{--pull:0px}
 #deck .peek-card{position:absolute;inset:0;z-index:1;pointer-events:none;clip-path:inset(0 0 calc(100% - var(--pull)) 0 round 8px);transition:clip-path .20s}
-#deck .active-card{transform:translateY(var(--pull));transition:transform .20s,clip-path .20s;clip-path:inset(-12px -12px calc(var(--pull) - 12px) -12px)}
+#deck .active-card{transform:translateY(var(--pull));transition:transform .20s}
 #deck.dragging .peek-card,#deck.dragging .active-card{transition:none}
-#deck.committing .active-card,#deck.dragging .active-card{clip-path:inset(0 -6px var(--pull) -6px)}
 #deck.committing .peek-card,#deck.committing .active-card{transition-duration:.23s}
 .stage.practice:after{content:'PRACTICE · NO POINTS';font-size:9px;font-weight:800;letter-spacing:.14em;color:#385d44;position:absolute;right:25px;top:25px}
 #share-fallback{display:block;max-width:100%;margin-top:10px;width:28rem;border:1px solid #849785;background:#fffdf4;color:inherit;padding:8px;border-radius:6px;font:inherit}
@@ -33,7 +32,6 @@
 .active-card .art.rose.foil-live:after{inset:0;transform:none;transition:none;background:radial-gradient(ellipse at var(--foil-x,50%) var(--foil-y,40%),#fff9 0%,#e8d9ff91 16%,#8fead567 28%,transparent 60%),repeating-linear-gradient(115deg,transparent 0 10px,#fbe9b52c 12px,#c3baf53d 14px,transparent 18px 30px);opacity:.9}
 .stage.shop-empty.practice-offer:after{display:none}
 .stage.shop-empty.practice-offer #hint{display:block!important;text-align:center;padding:0 12px}
-#deck.dragging .active-card{mask-image:linear-gradient(to bottom,#000 calc(100% - var(--pull) - 5px),transparent calc(100% - var(--pull)))}
 .stage.late-held:after{content:'HELD PACK · NO CAMPAIGN POINTS';font-size:9px;font-weight:800;letter-spacing:.14em;color:#385d44;position:absolute;right:25px;top:25px}
 
 /* The opening is the hero, not an illustration inside a panel. Scale the real

@@ -11,7 +11,7 @@ console.log("Screenshots", evidence);
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.PAW_CHROMIUM || void 0, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   try {
-    // Each browser must get a foreground paint before the timed fifth reveal.
+    // Each browser must get a foreground paint before inspecting the fifth reveal.
     // Parallel software WebGL tabs can starve the mobile tap for several seconds.
     for (const mode of (process.argv.length > 2 ? process.argv.slice(2) : ["desktop", "mobile", "fallback"])) {
       const reduced = mode === "fallback", width = mode === "desktop" ? 1366 : 390, height = width === 390 ? 844 : 768, mobile = width === 390;
@@ -53,7 +53,7 @@ console.log("Screenshots", evidence);
           }
           const labels=[...doc.querySelectorAll('text')].map(el=>el.textContent.trim());
           return !row.photo && !images.length && !/Photograph unavailable|data:image\/(webp|jpeg|png)/i.test(svg) &&
-            labels.some(t=>t.replace(/\s+/g,'').toUpperCase()==='BCSPCAAPPEAL') && labels.includes(String(row.id));
+            labels.includes('BC SPCA · '+row.id);
         });
       },privateMode), 'Each case must use its intended private photo or public appeal ID');
       const catalog = await p.evaluate(() => JSON.parse(document.querySelector("#story-data").textContent).rows.map(row => String(row.id)));
@@ -61,7 +61,6 @@ console.log("Screenshots", evidence);
       const draw = async () => {
         const ids = await p.evaluate(() => window.pawGetPackDraw().map(String));
         assert.equal(ids.length, 5);
-        assert.equal(new Set(ids).size, 5, "No duplicate case within a draw");
         assert(ids.every(id => catalog.includes(id)));
         return ids;
       };
@@ -146,6 +145,13 @@ console.log("Screenshots", evidence);
       }
       // Reload the local app to discard the unsaved practice session, then
       // explicitly choose the still-sealed paid pack from the real rail.
+      // The serial and collection assertions below cover five different faces.
+      // Only this browser gets a known order. The craft-table suite covers repeats.
+      await p.evaluate(ids=>{
+        const key="pawprints-demo-packs-v1", state=JSON.parse(localStorage.getItem(key));
+        state.inventory[0].caseIds=ids;
+        localStorage.setItem(key,JSON.stringify(state));
+      }, catalog.slice(0,5));
       await p.clock.setFixedTime(openDate);
       await p.reload();
       await click("#rail-items button");
@@ -206,6 +212,7 @@ console.log("Screenshots", evidence);
       await activate(frontAt(0));
       await inspect.waitFor();
       const paidDraw = await draw();
+      assert.deepEqual(paidDraw, catalog.slice(0,5));
       await verifyFace(paidDraw,0);
       await tally(1);
       // Capture locally. No OS share sheet, clipboard or external recipient.
@@ -293,8 +300,7 @@ console.log("Screenshots", evidence);
           prints.push(await src(".active-card .face img"));
         }
       }
-      // Inspect immediately, before screenshots can consume the fifth-card
-      // dwell on software WebGL. Keep the modal open longer than that dwell.
+      // Inspect the last card long enough to catch the retired auto-timeout.
       await activate(frontAt(4));
       await inspect.waitFor();
       await verifyFace(paidDraw,4);
@@ -304,28 +310,12 @@ console.log("Screenshots", evidence);
       await snap("fifth-inspect");
       await wait(4900);
       assert(await inspect.isVisible(), "The fifth card must stay open while inspected");
-      assert(!await recap.isVisible(), "Inspection must pause automatic recap");
-      // Measure in the page to exclude screenshot and test-driver latency.
-      await p.evaluate(() => {
-        const dialog=document.querySelector("#inspect"), recap=document.querySelector("#recap");
-        dialog.addEventListener("close",()=>{
-          const start=performance.now();
-          const watch=new MutationObserver(()=>{
-            if(recap.hidden)return;
-            window.recapDelay=performance.now()-start;
-            watch.disconnect();
-          });
-          watch.observe(recap,{attributes:true,attributeFilter:["hidden"]});
-        },{once:true});
-      });
+      assert(!await recap.isVisible(), "Inspecting a card cannot complete the pack");
       await closeOutside();
-      // Closing inspection restarts the dwell. It must not skip straight to
-      // the recap or require a sixth action. Capture the fifth face in that gap.
-      assert(!await p.locator("#action").isVisible());
-      assert(await frontAt(4).isVisible());
       await snap("fifth", 350);
+      assert(await frontAt(4).isVisible());
+      await click("#action");
       await recap.waitFor({ timeout: 15000 });
-      assert(await p.evaluate(()=>window.recapDelay>=4400), "Closing inspection must restart the full 4.5-second dwell");
       assert.equal(new Set(prints).size, 5);
       const unlocked = p.locator("#grid button[data-case][data-card]");
       assert.deepEqual(await unlocked.evaluateAll(nodes=>nodes.map(el=>el.dataset.case)),paidDraw,"Recap follows draw order");

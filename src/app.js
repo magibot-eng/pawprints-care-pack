@@ -154,13 +154,18 @@ function openStory(s,i,origin=null){
   sourceCard=origin;
   focusBefore=origin||document.activeElement;
   const preview=i>=0?'<div class="inspect-print"><div class="inspect-flight"><div class="inspect-turn">'+card(s,i,false)+cardback+'</div></div><button type="button" id="inspect-flip" aria-pressed="false">Flip card</button></div>':'<div class="archive-mark" aria-hidden="true">✦</div>';
+  // The source entry for Figaro ends mid-list. Preserve the original
+  // record for attribution, and display only the complete verified facts.
+  const printedStory=s.url==='https://medical.spca.bc.ca/animal/1613/'&&s.story.endsWith('his legs, and…')
+    ?'Figaro jumped into a tub of boiling water and suffered severe burns to all four paws and his legs.'
+    :s.story;
   const source=s.accountSource||guestCharity;
   const label=i<0?'Earlier pack':`${source}   /   Appeal ${s.id}`;
   const linkLabel=s.accountSource||guestOrigin!==originalOrigin?'Original appeal':'BC SPCA appeal';
   $('#detail').innerHTML=preview+`<div class="story-copy">
     <p class="eyebrow">${esc(label)}</p>
     <h3 id="pet-name">${esc(s.name)}</h3>
-    <p>${esc(s.story)}</p>
+    <p>${esc(printedStory)}</p>
     <div class="story-actions"><a class="primary" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" aria-label="Read original appeal">${linkLabel} <span aria-hidden="true">↗</span></a>
     <button type="button" id="share-detail">Share</button></div>
     <input id="share-fallback" aria-label="Story link" hidden readonly></div>`;
@@ -381,7 +386,7 @@ async function advance(){
   const first=page===-1,generation=ripGeneration;
   if(accountView&&!practice){
     busy=true;action.disabled=true;$('#flip').disabled=true;
-    deck.classList.remove('dragging');deck.style.removeProperty('--pull');
+    deck.classList.remove('dragging','disclose');deck.style.removeProperty('--pull');
     clearPeel();
     const position=page+2;
     const message=position===1?'Opening your account pack…':'Revealing card '+position+'…';
@@ -411,7 +416,7 @@ async function advance(){
   }
   busy=true;action.disabled=true;
   const current=deck.querySelector('.active-card');
-  if(current){current.classList.remove('enter');deck.classList.remove('dragging');deck.classList.add('committing');deck.style.setProperty('--pull',deck.clientHeight+'px');}
+  if(current){current.classList.remove('enter');deck.classList.remove('dragging','disclose');deck.classList.add('committing');deck.style.setProperty('--pull',deck.clientHeight+'px');}
   else pack.classList.add('opening');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const unlock=()=>{
@@ -555,13 +560,13 @@ function track(e){
     if($('#hint').textContent!==hint)$('#hint').textContent=hint;
     pack.style.setProperty('--tear',String(d.progress));
     pack.style.setProperty('--seam-x',-travel*d.progress+'px');
-    pack.style.setProperty('--seam-y',Math.min(0,Math.max(-42,dy*.24-20*d.progress))+'px');
+    pack.style.setProperty('--seam-y',Math.min(19,Math.max(-90,dy))+'px');
   }else if(d.axis==='peek'&&page<packSize){
     const distance=Math.max(0,Math.min(d.width-24,dy));
     d.progress=distance/d.width;
-    const pull=page===packSize-1?Math.min(distance*.55,d.width*.2):distance;
+    const pull=distance;
+    deck.classList.toggle('disclose',d.progress>=peekCommit);
     deck.classList.add('dragging');deck.style.setProperty('--pull',pull+'px');
-    if(page===packSize-1)deck.style.setProperty('--last-scale',String(1-pull/d.width));
   }
 }
 function finish(e,cancel){
@@ -569,13 +574,12 @@ function finish(e,cancel){
   if(!cancel)track(e);
   const d=drag;drag=null;
   if(d.axis&&!d.start)suppress=performance.now()+350;
-  deck.classList.remove('dragging');
+  deck.classList.remove('dragging','disclose');
   if(!cancel&&d.progress>=(d.start ? tearCommit : peekCommit)){
     advance();
   }
   if(!pack.classList.contains('opening'))clearPeel();
   if(!deck.classList.contains('committing'))deck.style.removeProperty('--pull');
-  deck.style.removeProperty('--last-scale');
 }
 window.addEventListener('pointermove',track);
 window.addEventListener('pointerup',e=>finish(e,false));
