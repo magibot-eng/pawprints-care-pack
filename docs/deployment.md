@@ -10,7 +10,7 @@
 
 Commit `c89c1d6` records AWS CLI 2.43.5 and the AWS Agent Toolkit installing `aws-amplify` v3 for Codex in an isolated home. It describes using that skill for `aws amplifygen3 local init --type frontend-only`. The generated `amplify.jsonc` is present. The original session transcript and install receipt are not in the repository. A separate December 12 Toolkit install of v3 is evidence for that installation only, not proof of the December 8 session.
 
-Before claiming skill compliance, retain a redacted install/version record and a real task showing the agent following the official skill with the resulting change or verified output. Do not reinitialize an existing project for evidence.
+For the separate December 12 build and checks, see the [Amplify run log](amplify-skill-runs.md). Before claiming skill compliance, retain a redacted install/version record and a real task showing the agent following the official skill with the resulting change or verified output. Do not reinitialize an existing project for evidence.
 
 ## Permissions contract
 

@@ -1,11 +1,11 @@
 /dist/
-/private-review/
-/.private-photos/
-/.amplify/
+/private-review
+/.private-photos
+/.amplify
 /amplify.local.json
 /.env*
 __pycache__/
 /node_modules/
-/.secrets/
-/hackathon-demo-assets/
+/.secrets
+/hackathon-demo-assets
 /campaign.override.json

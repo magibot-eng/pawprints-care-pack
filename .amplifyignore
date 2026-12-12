@@ -1,8 +1,10 @@
 /dist/
-/private-review/
-/.private-photos/
-/.amplify/
+/private-review
+/.private-photos
+/.amplify
 /amplify.local.json
 /.env*
 /node_modules/
-/.secrets/
+/.secrets
+/hackathon-demo-assets
+/campaign.override.json

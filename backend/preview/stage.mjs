@@ -79,11 +79,15 @@ if(assetsDir){
   });
   mkdirSync(join(out,'hackathon-demo-assets'),{mode:0o700});
   for(const {id,bytes} of images)writeFileSync(join(out,'hackathon-demo-assets',id+'.webp'),bytes,{flag:'wx'});
-  // Amplify also honors .gitignore. Relax the photo staging ignore in
-  // this isolated, authorized upload only; the Git checkout stays clean.
-  const stagedIgnore=join(out,'.gitignore');
-  writeFileSync(stagedIgnore,readFileSync(stagedIgnore,'utf8').split('\n')
-    .filter(line=>line.trim()!=='/hackathon-demo-assets/').join('\n'));
+  // Only the reviewed IDs may leave the isolated archive. Keep all other
+  // assets blocked, even if more files appear in this directory before upload.
+  for(const file of ['.gitignore','.amplifyignore']){
+    const path=join(out,file);
+    const source=existsSync(path)?readFileSync(path,'utf8').trimEnd():'';
+    const rules=['!/hackathon-demo-assets/','/hackathon-demo-assets/*',
+      ...ids.map(id=>'!/hackathon-demo-assets/'+id+'.webp')];
+    writeFileSync(path,[source,...rules,''].join('\n'));
+  }
   project.deploy.build='npm run build -- --hackathon-photos';
   photoCount=images.length;
 }
