@@ -1,13 +1,23 @@
 {
-  "checked": "2026-12-18T19:59:22.848767+00:00",
+  "checked": "2026-12-19T19:14:56.045251+00:00",
   "rows": [
+    {
+      "id": "1629",
+      "name": "Odin",
+      "species": "Animal",
+      "need": "Medical Emergency",
+      "story": "This loving senior has clearly been through a lot, but nothing seems to dampen his joyful spirit.",
+      "tone": "clay",
+      "url": "https://medical.spca.bc.ca/animal/1629/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-18T131338.484-880x495.png"
+    },
     {
       "id": "1621",
       "name": "Luna and Coco",
       "species": "Animal",
       "need": "Medical Emergency",
       "story": "Senior sisters Luna and Coco arrived in BC SPCA care when their guardian was moving and could no longer care for…",
-      "tone": "clay",
+      "tone": "olive",
       "url": "https://medical.spca.bc.ca/animal/1621/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-11T132331.077-880x495.png"
     },
@@ -17,7 +27,7 @@
       "species": "Cat",
       "need": "Medical Emergency",
       "story": "Young mama Dorthea arrived in our care with a life-threatening infection and five tiny, day-old kittens who depended on her.",
-      "tone": "olive",
+      "tone": "blue",
       "url": "https://medical.spca.bc.ca/animal/1606/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-dorthea-kittens-880x495.png"
     },
@@ -27,19 +37,9 @@
       "species": "Cat",
       "need": "Medical Emergency",
       "story": "Over several days, 19 cats and kittens arrived in BC SPCA care from an overrun property in desperate need of help.",
-      "tone": "blue",
+      "tone": "gold",
       "url": "https://medical.spca.bc.ca/animal/1601/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-19-cats-and-kittens-1-880x495.png"
-    },
-    {
-      "id": "1596",
-      "name": "Spot",
-      "species": "Dog",
-      "need": "Medical Emergency",
-      "story": "Living outdoors, Spot and nine other dogs were in desperate need of safety and care.",
-      "tone": "gold",
-      "url": "https://medical.spca.bc.ca/animal/1596/",
-      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/11/me-gallery-spot-880x495.png"
     },
     {
       "id": "1574",
