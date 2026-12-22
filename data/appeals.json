@@ -1,15 +1,15 @@
 {
-  "checked": "2026-12-21T22:43:27.567934+00:00",
+  "checked": "2026-12-22T20:59:51.063362+00:00",
   "rows": [
     {
-      "id": "1629",
-      "name": "Odin",
+      "id": "1633",
+      "name": "Rosalie",
       "species": "Animal",
       "need": "Medical Emergency",
-      "story": "This loving senior has clearly been through a lot, but nothing seems to dampen his joyful spirit.",
+      "story": "When beautiful Rosalie first arrived in our care, she was terrified.",
       "tone": "clay",
-      "url": "https://medical.spca.bc.ca/animal/1629/",
-      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-18T131338.484-880x495.png"
+      "url": "https://medical.spca.bc.ca/animal/1633/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-19-cats-and-kittens-4-880x495.png"
     },
     {
       "id": "1621",
@@ -22,12 +22,22 @@
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-11T132331.077-880x495.png"
     },
     {
+      "id": "1629",
+      "name": "Odin",
+      "species": "Animal",
+      "need": "Medical Emergency",
+      "story": "This loving senior has clearly been through a lot, but nothing seems to dampen his joyful spirit.",
+      "tone": "blue",
+      "url": "https://medical.spca.bc.ca/animal/1629/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-18T131338.484-880x495.png"
+    },
+    {
       "id": "1606",
       "name": "Dorthea",
       "species": "Cat",
       "need": "Medical Emergency",
       "story": "Young mama Dorthea arrived in our care with a life-threatening infection and five tiny, day-old kittens who depended on her.",
-      "tone": "blue",
+      "tone": "gold",
       "url": "https://medical.spca.bc.ca/animal/1606/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-dorthea-kittens-880x495.png"
     },
@@ -37,19 +47,9 @@
       "species": "Cat",
       "need": "Medical Emergency",
       "story": "Over several days, 19 cats and kittens arrived in BC SPCA care from an overrun property in desperate need of help.",
-      "tone": "gold",
+      "tone": "rose",
       "url": "https://medical.spca.bc.ca/animal/1601/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-19-cats-and-kittens-1-880x495.png"
-    },
-    {
-      "id": "1574",
-      "name": "Fluffy",
-      "species": "Cat",
-      "need": "Medical Emergency",
-      "story": "Her face was so swollen that one of her eyes could barely open.",
-      "tone": "rose",
-      "url": "https://medical.spca.bc.ca/animal/1574/",
-      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/11/Medical-emergency-gallery-Fluffy-633136--880x495.png"
     }
   ]
 }
