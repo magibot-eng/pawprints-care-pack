@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-23T20:51:57.370304+00:00",
+  "checked": "2026-12-24T20:48:30.644166+00:00",
   "rows": [
     {
       "id": "1632",
@@ -12,14 +12,14 @@
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-stewie-880x495.png"
     },
     {
-      "id": "1640",
-      "name": "Goldie",
-      "species": "Dog",
+      "id": "1643",
+      "name": "3 young squirrels",
+      "species": "Animal",
       "need": "Medical Emergency",
-      "story": "Every day was uncomfortable for sweet Goldie.",
+      "story": "Three young red squirrels arrived at Wild ARC orphaned, vulnerable and in desperate need of specialized care from professional wildlife rehabilitators…",
       "tone": "olive",
-      "url": "https://medical.spca.bc.ca/animal/1640/",
-      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-stewie-3-880x495.png"
+      "url": "https://medical.spca.bc.ca/animal/1643/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-23T111649.481-880x495.png"
     },
     {
       "id": "1606",
@@ -32,24 +32,24 @@
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-dorthea-kittens-880x495.png"
     },
     {
+      "id": "1640",
+      "name": "Goldie",
+      "species": "Dog",
+      "need": "Medical Emergency",
+      "story": "Every day was uncomfortable for sweet Goldie.",
+      "tone": "gold",
+      "url": "https://medical.spca.bc.ca/animal/1640/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-stewie-3-880x495.png"
+    },
+    {
       "id": "1633",
       "name": "Rosalie",
       "species": "Animal",
       "need": "Medical Emergency",
       "story": "When beautiful Rosalie first arrived in our care, she was terrified.",
-      "tone": "gold",
+      "tone": "rose",
       "url": "https://medical.spca.bc.ca/animal/1633/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-19-cats-and-kittens-4-880x495.png"
-    },
-    {
-      "id": "1601",
-      "name": "19 cats and kittens",
-      "species": "Cat",
-      "need": "Medical Emergency",
-      "story": "Over several days, 19 cats and kittens arrived in BC SPCA care from an overrun property in desperate need of help.",
-      "tone": "rose",
-      "url": "https://medical.spca.bc.ca/animal/1601/",
-      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-19-cats-and-kittens-1-880x495.png"
     }
   ]
 }
