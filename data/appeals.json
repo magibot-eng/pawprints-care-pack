@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-24T20:48:30.644166+00:00",
+  "checked": "2026-12-25T20:48:04.586642+00:00",
   "rows": [
     {
       "id": "1632",
@@ -22,24 +22,24 @@
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-23T111649.481-880x495.png"
     },
     {
-      "id": "1606",
-      "name": "Dorthea",
-      "species": "Cat",
-      "need": "Medical Emergency",
-      "story": "Young mama Dorthea arrived in our care with a life-threatening infection and five tiny, day-old kittens who depended on her.",
-      "tone": "blue",
-      "url": "https://medical.spca.bc.ca/animal/1606/",
-      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-dorthea-kittens-880x495.png"
-    },
-    {
       "id": "1640",
       "name": "Goldie",
       "species": "Dog",
       "need": "Medical Emergency",
       "story": "Every day was uncomfortable for sweet Goldie.",
-      "tone": "gold",
+      "tone": "blue",
       "url": "https://medical.spca.bc.ca/animal/1640/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-stewie-3-880x495.png"
+    },
+    {
+      "id": "1606",
+      "name": "Dorthea",
+      "species": "Cat",
+      "need": "Medical Emergency",
+      "story": "Young mama Dorthea arrived in our care with a life-threatening infection and five tiny, day-old kittens who depended on her.",
+      "tone": "gold",
+      "url": "https://medical.spca.bc.ca/animal/1606/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-dorthea-kittens-880x495.png"
     },
     {
       "id": "1633",
