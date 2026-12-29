@@ -1,15 +1,25 @@
 {
-  "checked": "2026-12-27T19:57:45.981946+00:00",
+  "checked": "2026-12-29T00:16:50.931273+00:00",
   "rows": [
     {
-      "id": "1632",
-      "name": "Stewie",
-      "species": "Dog",
+      "id": "1647",
+      "name": "Patches and Whisper",
+      "species": "Animal",
       "need": "Medical Emergency",
-      "story": "Stewie is one brave little guy.",
+      "story": "Senior Pomeranians Patches and Whisper are in need of specialized treatments and care to help them feel comfortable again.",
       "tone": "clay",
-      "url": "https://medical.spca.bc.ca/animal/1632/",
-      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-stewie-880x495.png"
+      "url": "https://medical.spca.bc.ca/animal/1647/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-28T145941.741-880x495.png"
+    },
+    {
+      "id": "1633",
+      "name": "Rosalie",
+      "species": "Animal",
+      "need": "Medical Emergency",
+      "story": "When beautiful Rosalie first arrived in our care, she was terrified.",
+      "tone": "olive",
+      "url": "https://medical.spca.bc.ca/animal/1633/",
+      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-19-cats-and-kittens-4-880x495.png"
     },
     {
       "id": "1643",
@@ -17,7 +27,7 @@
       "species": "Animal",
       "need": "Medical Emergency",
       "story": "Three young red squirrels arrived at Wild ARC orphaned, vulnerable and in desperate need of specialized care from professional wildlife rehabilitators…",
-      "tone": "olive",
+      "tone": "blue",
       "url": "https://medical.spca.bc.ca/animal/1643/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/Gallery-images-2026-12-23T111649.481-880x495.png"
     },
@@ -27,7 +37,7 @@
       "species": "Dog",
       "need": "Medical Emergency",
       "story": "Every day was uncomfortable for sweet Goldie.",
-      "tone": "blue",
+      "tone": "gold",
       "url": "https://medical.spca.bc.ca/animal/1640/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-stewie-3-880x495.png"
     },
@@ -37,19 +47,9 @@
       "species": "Cat",
       "need": "Medical Emergency",
       "story": "Young mama Dorthea arrived in our care with a life-threatening infection and five tiny, day-old kittens who depended on her.",
-      "tone": "gold",
+      "tone": "rose",
       "url": "https://medical.spca.bc.ca/animal/1606/",
       "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-dorthea-kittens-880x495.png"
-    },
-    {
-      "id": "1633",
-      "name": "Rosalie",
-      "species": "Animal",
-      "need": "Medical Emergency",
-      "story": "When beautiful Rosalie first arrived in our care, she was terrified.",
-      "tone": "rose",
-      "url": "https://medical.spca.bc.ca/animal/1633/",
-      "photoUrl": "https://medical.spca.bc.ca/wp-content/uploads/2026/12/me-gallery-19-cats-and-kittens-4-880x495.png"
     }
   ]
 }
